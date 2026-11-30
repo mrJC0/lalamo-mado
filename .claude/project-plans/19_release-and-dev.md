@@ -83,7 +83,8 @@ Settled while building (2026-11-23):
 - [ ] First run: dev deployed 2026-11-23 (`9b88de6-dirty`, seeded with your glossary and settings; there were no labels or buttons of your own to copy). Installing the release from a named commit waits for this change to be committed: `pwsh onboarding/install.ps1 -Ref <that commit>`.
 
 ## Side topic: a session's tabs in one window
-The window per session landed in 01c, but gaps remain; pinned down here, then moved to a plan of its own.
+**Not pursued (review 2026-11-30):** the server is assumed to run without restarts and sessions are transient, so the restart cases are development only and need no plan; the sleep case is noted in 01, to fix if it ever shows.
+The window per session landed in 01c, but gaps remain; pinned down here.
 What the code suggests, to confirm against what you saw:
 - **After a server restart** in the same session (`stop` then `serve`, or `server-stopped`), the new server knows no documents, so its first `open` passes `--new-window`: a second window beside the old one with its dead tabs.
 - **While the only tab is disconnected** (sleep, a `lost` page), the next `open` also counts the session as windowless and starts a new window.

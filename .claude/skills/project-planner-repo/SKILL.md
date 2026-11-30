@@ -2,7 +2,7 @@
 name: project-planner-repo
 description: >-
   Per-repo feature planning as reviewable markdown at `.claude/project-plans/NN_<feature>.md` — hammer out
-  the detail with /show-md-for-comment BEFORE writing code, track implementation state as it lands,
+  the detail with /edit-md BEFORE writing code, track implementation state as it lands,
   graduate built-in plan-mode plans out of the global ~/.claude/plans into the repo, and delete a
   plan once its behaviour is validated. Invoke when the user says "plan this feature", "start a
   plan", "set up project-planner here", "graduate this plan into the repo", "reconcile the plan", or
@@ -26,12 +26,12 @@ Read `<plans>/CLAUDE.md` if present before acting — it overrides everything be
 ## First run — set up the repo (once)
 Resolve the repo root (`git rev-parse --show-toplevel`); no repo → stop.
 Create `<plans>/` and seed `<plans>/CLAUDE.md` from three setup questions:
-- **Commit each review iteration?** If yes, every `/show-md-for-comment` round becomes its own small commit of just the plan file, on a per-plan branch `plan/<feature>` — record the choice and branch pattern in CLAUDE.md.
+- **Commit each review iteration?** If yes, every `/edit-md` round becomes its own small commit of just the plan file, on a per-plan branch `plan/<feature>` — record the choice and branch pattern in CLAUDE.md.
 - **Numbering or location overrides?** Anything non-default is recorded in CLAUDE.md.
 Then install the routing rule: `/import-lib-rule use-project-planner` (or `/setup-project-planner` to land the rule and the skill together) — but skip this when `<plans>/CLAUDE.md` forbids it, as a `.claude`-tier repo must, since a user-scope rule loads in every project and leaks the routing globally.
 
 ## Author a plan — via /planup
-Don't reimplement the planning pass: `/planup <feature>` researches under plan mode and reviews the draft with `/show-md-for-comment` before the normal approval.
+Don't reimplement the planning pass: `/planup <feature>` researches under plan mode and reviews the draft with `/edit-md` before the normal approval.
 With the project-planner rule active, `/planup` lands its plan in the canonical `<plans>/NN_<feature>.md` (this shape) instead of the ghostly global plan file:
 ```markdown
 ---

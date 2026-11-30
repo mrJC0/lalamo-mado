@@ -107,6 +107,7 @@ An open label shows its program's own icon — VS Code's, Rider's — taken from
 - On this PC: Rider at `C:\Program Files\JetBrains\JetBrains Rider 2026.1.2\bin\rider64.exe`, Notepad++ under Program Files; no Total Commander.
 
 ## Decided
+- From review (2026-11-30): **plan 22 comes first** — the server opens what the page names exactly, with no AI in the path; 15's launching, program resolution and ⚡ use 22's opener, and 15 adds only what needs the AI.
 - From review (2026-11-19): **adding a program is a shipped label**, 🔧 *Add a program* (➕ is *Insert here*, 🧩 the added programs), after 📝 and 📂, sent like any comment; its description tells the agent to find the program, work out its line argument, write the open label into `~/.claude/edit-md/comment_labels.json` and check it with `edit-md labels`. No popup entry and no event kind of its own. The skill's list of default labels grows by the three.
 - From plan 17's review (2026-11-20): 🔧 *Add a program* is a **hidden gateway** — `"hidden": true`, left out of the chips and the 🏷 palette, reached from ⚙ or by asking the agent; plan 17 is built first, so it ships that way.
 - From review (2026-11-19): **no probe session ahead of code** — see step 0; opens stay in the background.

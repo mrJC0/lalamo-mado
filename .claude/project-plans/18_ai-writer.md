@@ -1,6 +1,6 @@
 ---
 feature: ai-writer
-status: draft
+status: parked
 created: 2026-11-19
 ---
 # 18 AI writer — write with the agent and watch the text change, every version a slider step away
@@ -13,6 +13,8 @@ Your comments roll it out: each send yields a new version that replaces the show
 A slider in the top bar walks back and forth through every version; the newest is the head, and only the head is written to.
 A passage from an old version can be brought back into the head.
 "AI writer" is a working name (see *Open*, 1).
+
+**Parked 2026-11-30:** kept in the background while the review editor is honed (see 01, *Next*).
 
 This resurrects, in part, what 01 lists as a non-goal — "a WYSIWYG AI-powered editor / live synchronizer" — and the parked `ideas/block-document-orchestration.md` (rewrite in place, an edit log diffed as it comes).
 It does so without blocks or several sessions: whole versions of one file, one session.
