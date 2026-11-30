@@ -59,19 +59,29 @@ public enum Delivery { Pending, Taken, Delivered, Superseded }
 /// Each event is handed to exactly one <c>edit-md wait</c>; events queue while no waiter is armed.
 /// A taken event counts as delivered only once that <c>wait</c> acknowledges it has printed it; unacknowledged past the lease, it goes to the next <c>wait</c>.
 /// A pending event the world has since contradicted is superseded, never delivered — the agent only wakes for what is still true.
+/// A <c>wait</c> listens for its document, or for every document when it names none.
 /// </summary>
-public sealed class AgentEventQueue(TimeSpan? ackLease = null)
+/// <param name="askGap">how long a <c>wait</c> whose ask ran out still counts as listening, covering the CLI's next ask.</param>
+public sealed class AgentEventQueue(TimeSpan? ackLease = null, TimeSpan? askGap = null)
 {
+    const string AnyDocument = "";
     readonly TimeSpan ackLease = ackLease ?? TimeSpan.FromSeconds(10);
+    readonly TimeSpan askGap = askGap ?? TimeSpan.FromSeconds(2);
     readonly List<(AgentEvent Event, Delivery State, DateTimeOffset LeaseEnds)> log = [];
     readonly Lock gate = new();
     TaskCompletionSource appended = ReplayFeed<AgentEvent>.NewSignal();
-    int armedWaiters;
+    readonly Dictionary<string, int> armedWaiters = [];
+    readonly Dictionary<string, DateTimeOffset> askRanOutAt = [];
 
-    public bool AgentListening
+    public bool AgentListeningFor(string docId)
     {
-        get { lock (gate) return armedWaiters > 0; }
+        lock (gate)
+            return ListensFor(AnyDocument) || ListensFor(docId);
     }
+
+    bool ListensFor(string key) =>
+        armedWaiters.GetValueOrDefault(key) > 0
+        || askRanOutAt.TryGetValue(key, out var ranOutAt) && DateTimeOffset.UtcNow - ranOutAt < askGap;
 
     public AgentEvent Enqueue(Func<long, AgentEvent> create)
     {
@@ -91,8 +101,10 @@ public sealed class AgentEventQueue(TimeSpan? ackLease = null)
     public async Task<AgentEvent?> TakeNextAsync(string? docId, TimeSpan timeout, CancellationToken cancel)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
+        var listensFor = docId ?? AnyDocument;
+        var ranOut = false;
         lock (gate)
-            armedWaiters++;
+            armedWaiters[listensFor] = armedWaiters.GetValueOrDefault(listensFor) + 1;
         try
         {
             while (true)
@@ -118,13 +130,20 @@ public sealed class AgentEventQueue(TimeSpan? ackLease = null)
                 if (remaining > TimeSpan.Zero && await ReplayFeed<AgentEvent>.Signalled(signal, remaining, cancel))
                     continue;
                 if (DateTimeOffset.UtcNow >= deadline)
+                {
+                    ranOut = true;
                     return null;
+                }
             }
         }
         finally
         {
             lock (gate)
-                armedWaiters--;
+            {
+                armedWaiters[listensFor]--;
+                if (ranOut)
+                    askRanOutAt[listensFor] = DateTimeOffset.UtcNow;
+            }
         }
     }
 

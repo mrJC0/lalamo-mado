@@ -50,6 +50,67 @@ public class AgentEventQueueTests
         Assert.InRange(DateTimeOffset.UtcNow - started, Lease / 2, TimeSpan.FromSeconds(1.5));
     }
 
+    static async Task WhileWaiting(AgentEventQueue queue, string? docId, Action check)
+    {
+        using var stop = new CancellationTokenSource();
+        var waiting = queue.TakeNextAsync(docId, TimeSpan.FromSeconds(5), stop.Token);
+        await Task.Delay(50);
+        check();
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+    }
+
+    [Fact]
+    public async Task A_wait_for_one_document_does_not_listen_for_another()
+    {
+        var queue = new AgentEventQueue(Lease);
+        await WhileWaiting(queue, "d2", () =>
+        {
+            Assert.True(queue.AgentListeningFor("d2"));
+            Assert.False(queue.AgentListeningFor("d1"));
+        });
+    }
+
+    [Fact]
+    public async Task A_session_wait_listens_for_every_document()
+    {
+        var queue = new AgentEventQueue(Lease);
+        await WhileWaiting(queue, null, () =>
+        {
+            Assert.True(queue.AgentListeningFor("d1"));
+            Assert.True(queue.AgentListeningFor("d2"));
+        });
+    }
+
+    [Fact]
+    public async Task The_gap_between_two_asks_still_listens()
+    {
+        var queue = new AgentEventQueue(Lease, askGap: TimeSpan.FromMilliseconds(300));
+        Assert.Null(await queue.TakeNextAsync(null, TimeSpan.FromMilliseconds(50), CancellationToken.None));
+
+        Assert.True(queue.AgentListeningFor("d1"));
+        await Task.Delay(400);
+        Assert.False(queue.AgentListeningFor("d1"));
+    }
+
+    [Fact]
+    public async Task A_wait_that_took_an_event_stops_listening_at_once()
+    {
+        var queue = WithOneEvent();
+        Assert.NotNull(await Take(queue));
+
+        Assert.False(queue.AgentListeningFor("d1"));
+    }
+
+    [Fact]
+    public async Task A_cancelled_wait_stops_listening_at_once()
+    {
+        var queue = new AgentEventQueue(Lease);
+        await WhileWaiting(queue, "d1", () => { });
+
+        Assert.False(queue.AgentListeningFor("d1"));
+    }
+
     [Fact]
     public async Task Only_the_first_acknowledgement_counts()
     {

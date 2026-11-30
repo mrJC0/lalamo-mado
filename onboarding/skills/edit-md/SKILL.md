@@ -32,15 +32,17 @@ Missing binary → run `pwsh onboarding/install.ps1` in the lalamo-mado repo (ht
 - Then report the user-only skills (`disable-model-invocation: true`) you have already run in this session, this one included: `edit-md skills --ran edit-md <name>…`. Report again after running another. The picker shows ❗ on user-only skills not yet run, so the reviewer knows to type those in the chat once.
 
 ## 3. Open and arm the wake-up
-- Foreground `edit-md open <path>` → `{docId, url, browser, newWindow, changes, labels, ...}`.
+- Foreground `edit-md open <path>` → `{docId, url, browser, newWindow, changes, labels, listening, ...}`.
 - `changes` counts the blocks the page marks as changed since the reviewer last saw the doc, in this session or an earlier one (0 when they never saw it); the diff itself stays in the page.
 - The server opens it in a dedicated browser profile per session, never the user's everyday window: the session's first doc gets its own window, later docs become tabs in it; an already-open doc just stays where it is.
 - `labels: "custom"` means the reviewer's labels differ from the defaults below: run `edit-md labels <docId>` once and follow each label's `description`.
 - `browser: "default"` means no Chrome, Chromium or Edge was found — it opened in the default browser, without the dedicated window.
-- Then Bash with `run_in_background: true`: `edit-md wait <docId>`.
+- `listening: false` → Bash with `run_in_background: true`: `edit-md wait`, with no docId: one `wait` serves every open document, in the order the reviewer acted.
+- `listening: true` → a `wait` is already armed; arm no second one.
 - Tell the human in one line that it is open, then carry on or end the turn.
 - Never poll, sleep, or run `wait` in the foreground — the background `wait` is what keeps the chat free.
-- Keep exactly one `wait` armed per doc: each event goes to exactly one `wait`, and events queue on the server meanwhile.
+- Events queue on the server while no `wait` is armed, and each tab tells the reviewer whether a `wait` covers it.
+- `edit-md wait <docId>` takes only that document's events — for when you choose to work one document while the others queue.
 
 ## 4. On each wake
 The task notification arrives → `Read` its output file → one JSON event:
@@ -48,12 +50,13 @@ The task notification arrives → `Read` its output file → one JSON event:
 {"seq":2,"kind":"send","docId":"d1","round":1,"path":"…/plan.md","mode":"reply",
  "annotations":[{"id":"a1","label":"question","text":"Why only the replica?","scope":"span",
                  "quote":"The export runs","lines":"13","sourceStart":434,"sourceEnd":449,"exact":true}],
- "hint":"answer: `push d1 --to a1` (markdown on stdin), then `wait d1`"}
+ "hint":"answer: `push d1 --to a1` (markdown on stdin), then re-arm `wait`"}
 ```
 `hint` is the one-line next step.
-Handle the event, then re-arm `wait` unless the table ends the review:
+Handle the event, then re-arm `wait` while any document is still open; `edit-md status` lists them.
+The last column says whether this event leaves its own document open:
 
-| event | the human did | you do | re-arm `wait` |
+| event | the human did | you do | still open |
 |---|---|---|---|
 | `send`, `mode: "reply"` | **Send now** on one annotation | answer it in the page: `push <docId> --to <id>` | yes |
 | `send` with `replyTo` | a follow-up in a thread — no label, no quote | answer it in the page: `push <docId> --to <replyTo>`; `edit-md thread <docId> <replyTo>` prints the thread if your context lost it | yes |
@@ -136,7 +139,7 @@ An unknown key or a value the setting does not allow is refused with what is all
 Propose a new setting only when none fits.
 
 ## Housekeeping
-- `edit-md status` — open docs, round, connection, pending events.
+- `edit-md status` — open docs, round, connection, pending events, and whether a `wait` covers each (`listening`).
 - `edit-md buttons <docId> --set` (`{"buttons": [{id, icon, name, description, by, repo, model, edit, allow, prompt, system, tellSession, maxTurns, maxBudgetUsd, timeoutSeconds, instructions}], "replace"?: true}` on stdin) sets send buttons for this review only; `--clear` drops them. Lasting lists live in `<git root>/.claude/edit-md/send_buttons.json` and `~/.claude/edit-md/send_buttons.json`. Offer this when the reviewer keeps needing the same way of answering.
 - `edit-md skills <docId>` — the user's and the repo's skills the page lists; the server reads them itself, so you never need to feed them.
 - `edit-md skills --ran <name>…` — user-only skills you have run in this session; their ❗ goes. If you have lost a reported skill's text since, after `/clear` or a compaction, ask the reviewer to type it again rather than guess.

@@ -81,7 +81,7 @@ public static class ReviewServer
         api.MapGet("/status", (DocumentRegistry registry) =>
             new ServerStatus(baseUrl, Environment.ProcessId, instance, startedAt,
                 registry.All.Select(d => new DocumentStatus(d.DocId, d.Round, d.Path, DocUrl(baseUrl, d), d.BrowserConnected, d.Submitted,
-                    registry.AgentEvents.PendingFor(d.DocId))).ToArray(), BuildChannel.Current.Name, BuildChannel.Commit));
+                    registry.AgentEvents.PendingFor(d.DocId), registry.AgentEvents.AgentListeningFor(d.DocId))).ToArray(), BuildChannel.Current.Name, BuildChannel.Commit));
 
         api.MapPost("/open", (OpenRequest request, DocumentRegistry registry, CommentLabels labels) =>
         {
@@ -94,7 +94,8 @@ public static class ReviewServer
                 ? BrowserLauncher.Open(DocUrl(baseUrl, document), newWindow: !registry.All.Any(d => d.BrowserConnected))
                 : null;
             return Results.Ok(new OpenResult(document.DocId, DocUrl(baseUrl, document), document.Path, reopened, document.BrowserConnected,
-                launch?.Browser, launch?.NewWindow, document.Changes.Length, labels.For(document.Path, document.SessionLabels).Custom ? "custom" : "default"));
+                launch?.Browser, launch?.NewWindow, document.Changes.Length, labels.For(document.Path, document.SessionLabels).Custom ? "custom" : "default",
+                registry.AgentEvents.AgentListeningFor(document.DocId)));
         });
 
         api.MapGet("/docs/{docId}", (string docId, DocumentRegistry registry) =>
@@ -431,12 +432,12 @@ public static class ReviewServer
                     Button = button,
                     Glossary = GlossaryFor(glossary, document, located),
                     Hint = choice is { By: AnswererKinds.Brief }
-                        ? $"write a brief from what you know, not the answer: `delegate {docId} --to {query.Id}` (brief on stdin), then `wait {docId}`"
+                        ? $"write a brief from what you know, not the answer: `delegate {docId} --to {query.Id}` (brief on stdin), then re-arm `wait`"
                     : mode != "reply"
-                        ? $"work the group, no reply; then `wait {docId}`"
+                        ? "work the group, no reply; then re-arm `wait`"
                         : located[0].ReplyTo is { } threadId
-                            ? $"a follow-up: answer with `push {docId} --to {threadId}` (markdown on stdin), then `wait {docId}`; `thread {docId} {threadId}` prints the whole thread"
-                            : $"answer: `push {docId} --to {located[0].Id}` (markdown on stdin), then `wait {docId}`",
+                            ? $"a follow-up: answer with `push {docId} --to {threadId}` (markdown on stdin), then re-arm `wait`; `thread {docId} {threadId}` prints the whole thread"
+                            : $"answer: `push {docId} --to {located[0].Id}` (markdown on stdin), then re-arm `wait`",
                 });
                 break;
             case EventKinds.Fix when located.Length == 1 && !string.IsNullOrWhiteSpace(browserEvent.FixId):
@@ -445,7 +446,7 @@ public static class ReviewServer
                     FixId = browserEvent.FixId,
                     Annotations = located,
                     Glossary = GlossaryFor(glossary, document, located, always: true),
-                    Hint = $"correct misheard words against the document, then `push {docId} --fix {browserEvent.FixId}` (corrected text on stdin), then `wait {docId}`",
+                    Hint = $"correct misheard words against the document, then `push {docId} --fix {browserEvent.FixId}` (corrected text on stdin), then re-arm `wait`",
                 });
                 break;
             case EventKinds.Submit:
@@ -467,7 +468,7 @@ public static class ReviewServer
                 return Results.BadRequest(new { error = $"Unsupported event '{browserEvent.Kind}'." });
         }
         return Results.Ok(new EventAccepted(raised.Seq, located.Select(a => new LocatedAnnotation(a.Id, a.Lines)).ToArray(),
-            registry.AgentEvents.AgentListening));
+            registry.AgentEvents.AgentListeningFor(docId)));
     }
 
     /// <summary>The agent reads dictated words against the reviewer's terms; a fix is about misheard words whatever the page marked.</summary>
@@ -487,7 +488,7 @@ public static class ReviewServer
             Reason = reason,
             Hint = reason == TabPresence.Closed
                 ? "tab closed unsubmitted: nothing approved; ask in chat"
-                : $"tab lost (sleep/crash?): nothing approved; `resumed` follows if it returns — `wait {document.DocId}`",
+                : "tab lost (sleep/crash?): nothing approved; `resumed` follows if it returns — re-arm `wait`",
         });
     }
 
@@ -499,7 +500,7 @@ public static class ReviewServer
         document.AbortRaised = false;
         var withdrawn = registry.AgentEvents.Supersede(e => e.DocId == document.DocId && e.Kind == EventKinds.Aborted);
         if (withdrawn == 0)
-            registry.Raise(document, EventKinds.Resumed, e => e with { Hint = $"the tab is back; review goes on — `wait {document.DocId}`" });
+            registry.Raise(document, EventKinds.Resumed, e => e with { Hint = "the tab is back; review goes on — re-arm `wait`" });
     }
 
     static IResult FileBesideDocument(ReviewDocument document, string relative)

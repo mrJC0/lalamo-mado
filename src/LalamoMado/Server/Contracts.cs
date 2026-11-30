@@ -34,7 +34,7 @@ public static class Decisions
     public static readonly IReadOnlyDictionary<string, string> FollowUp = new Dictionary<string, string>
     {
         [Approve] = "change nothing; review over",
-        [ApplyReview] = "apply, then `open \"{path}\"` for the next round and `wait {docId}`",
+        [ApplyReview] = "apply, then `open \"{path}\"` for the next round, and re-arm `wait`",
         [ApplySilent] = "apply, report in chat; review over",
     };
 }
@@ -168,13 +168,13 @@ public sealed record OpenRequest(string Path, bool LaunchBrowser = false);
 /// <param name="NewWindow">true for the session's first tab — no tab of this server was connected.</param>
 /// <param name="Changes">how many changes the page marks since the reviewer last saw the doc; the diff itself never goes to the agent.</param>
 /// <param name="Labels"><c>custom</c> when the reviewer's labels differ from the shipped ones: the agent reads them once with <c>edit-md labels</c>.</param>
-public sealed record OpenResult(string DocId, string Url, string Path, bool Reopened, bool BrowserConnected, string? Browser = null, bool? NewWindow = null, int Changes = 0, string Labels = "default");
+public sealed record OpenResult(string DocId, string Url, string Path, bool Reopened, bool BrowserConnected, string? Browser = null, bool? NewWindow = null, int Changes = 0, string Labels = "default", bool Listening = false);
 
 /// <param name="Changes">What changed since the page last loaded this doc; empty on a first open.</param>
 /// <param name="Channel"><c>release</c> or <c>dev</c>: the page marks a dev build so it is never taken for the released one.</param>
 public sealed record DocumentView(string DocId, string Path, string FileName, string Html, string Hash, string Instance, bool Submitted, BlockChange[] Changes, DateTimeOffset SavedAt, string Channel, string? Commit);
 
-public sealed record DocumentStatus(string DocId, int Round, string Path, string Url, bool BrowserConnected, bool Submitted, int PendingEvents);
+public sealed record DocumentStatus(string DocId, int Round, string Path, string Url, bool BrowserConnected, bool Submitted, int PendingEvents, bool Listening);
 
 public sealed record ServerStatus(string Url, int Pid, string Instance, DateTimeOffset StartedAt, DocumentStatus[] Docs, string Channel, string? Commit);
 
@@ -185,7 +185,7 @@ public sealed record ThreadTurn(string By, string Text, DateTimeOffset At);
 
 public sealed record ThreadView(string Id, string? Quote, string? Lines, ThreadTurn[] Turns);
 
-/// <param name="AgentListening">false when no `wait` is armed: the agent is busy and picks the event up later.</param>
+/// <param name="AgentListening">false when no `wait` covers this document: the agent is busy and picks the event up later.</param>
 /// <param name="Delegated">A separate run answers: no event for the agent, and no <c>wait</c> needed.</param>
 public sealed record EventAccepted(long Seq, LocatedAnnotation[] Located, bool AgentListening, bool? Delegated = null);
 

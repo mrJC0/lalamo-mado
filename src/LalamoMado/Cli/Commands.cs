@@ -114,8 +114,11 @@ public static class Commands
             opened.NewWindow,
             opened.Changes,
             opened.Labels,
+            opened.Listening,
             hint = opened.Browser == BrowserLauncher.DefaultBrowser ? "No Chrome, Chromium or Edge found: opened in the default browser, without the dedicated review window." : null,
-            next = $"Arm the wake-up: `edit-md wait {opened.DocId}` with run_in_background; re-arm after each event.",
+            next = opened.Listening
+                ? "A `wait` already covers this document; nothing to arm."
+                : "Arm the wake-up: `edit-md wait` with run_in_background, one for every open document; re-arm after each event.",
         });
         return 0;
     }

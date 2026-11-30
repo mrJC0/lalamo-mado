@@ -227,7 +227,7 @@ public sealed class DelegatedRuns(CommentLabels labels, DocumentRegistry registr
             {
                 Mode = "silent",
                 Annotations = [new($"{thread}-told", null, $"A separate run answered {thread}: {answer}", "general", null, null, null, null, null)],
-                Hint = $"note it, no reply; then `wait {document.DocId}`",
+                Hint = "note it, no reply; then re-arm `wait`",
             });
     }
 
