@@ -23,6 +23,7 @@ public static class EventKinds
     public const string Resumed = "resumed";
     public const string Fix = "fix";
     public const string Opened = "opened";
+    public const string Find = "find";
 }
 
 /// <summary>The reviewer's terminal choice on Submit, and what it asks of the agent.</summary>
@@ -57,6 +58,7 @@ public static class InboxKinds
     public const string Run = "run";
     public const string Buttons = "buttons";
     public const string Setting = "setting";
+    public const string Launched = "launched";
 }
 
 public sealed record ClientAnchor(string Quote, string Prefix, string Suffix, int StartHint, int? SrcStart, int? SrcEnd);
@@ -131,7 +133,8 @@ public sealed record AgentEvent(
 public sealed record OpenedTarget(string Path, string Way, string From, string? LinkText = null, string? DocId = null, string? Url = null);
 
 /// <param name="Target">A link as the document writes it; null for the document's own path in the top bar.</param>
-public sealed record OpenPathRequest(string? Target, string? LinkText = null);
+/// <param name="Reveal">Ctrl+click or Shift+click: the file shown selected in its folder instead of opened.</param>
+public sealed record OpenPathRequest(string? Target, string? LinkText = null, bool Reveal = false);
 
 /// <param name="AlreadyOpen">An <c>.md</c> already open in a tab: the page says so, as no server can bring a tab forward.</param>
 /// <param name="Problems">Config files that could not be read; the shipped rules applied in their place.</param>
@@ -139,6 +142,22 @@ public sealed record OpenPathResult(string Way, string Path, string? DocId = nul
 
 /// <param name="FixId">Answers a <c>fix</c>: the text goes back to that open comment as a suggestion, as typed, not rendered.</param>
 public sealed record PushRequest(string? Text, string? AnnotationId, string? Quote, string? FixId = null);
+
+/// <param name="To">The <c>find</c> it answers; the page shows the outcome.</param>
+/// <param name="Paths">As the agent names them, each with an optional <c>:line[:column]</c>.</param>
+/// <param name="Reveal">Shows each file selected in its folder instead of opening it.</param>
+/// <param name="None">Why nothing opens: the candidates it could not choose between, or that it found none.</param>
+public sealed record LaunchRequest(string? To, string[]? Paths, bool Reveal = false, string? None = null);
+
+/// <param name="Way">One of <see cref="OpenWays"/>.</param>
+/// <param name="DocId">For an <c>.md</c>: the review it opened as.</param>
+public sealed record LaunchedFile(string Path, string Way, int? Line = null, string? DocId = null, bool AlreadyOpen = false);
+
+public sealed record LaunchRefusal(string Named, string Error);
+
+/// <param name="NotOpened">Named beyond the most that open at once.</param>
+/// <param name="Problems">Config files that could not be read, or programs not on this PC; the usual way applied in their place.</param>
+public sealed record LaunchResult(LaunchedFile[] Opened, LaunchRefusal[]? Refused = null, string[]? NotOpened = null, string[]? Problems = null, string? None = null);
 
 /// <param name="Value">null removes the key.</param>
 public sealed record PreferenceRequest(string Scope, string Key, System.Text.Json.Nodes.JsonNode? Value, string? DocId = null);
@@ -158,7 +177,7 @@ public sealed record InboxMessage(long Seq, string Kind, DateTimeOffset At, stri
     string? Set = null, PlacedMark[]? Marks = null, string? Text = null, string? FixId = null,
     string? RunState = null, string? By = null, string? Error = null, bool? MayEdit = null,
     string? Suggestion = null, string[]? Changed = null, bool? DocumentChanged = null, string? Note = null, decimal? CostUsd = null,
-    SettingChange? Setting = null);
+    SettingChange? Setting = null, LaunchResult? Launched = null);
 
 /// <param name="Quote">The exact rendered text, as <c>push --quote</c> takes it.</param>
 /// <param name="Lines">Picks the occurrence when the quote appears more than once.</param>

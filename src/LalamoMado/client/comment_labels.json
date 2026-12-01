@@ -16,6 +16,8 @@
       "description": "Rejected as it stands; drop it, or propose another way if one is obvious." },
     { "id": "seek", "icon": "🔍", "name": "Seek", "color": "#3b82f6",
       "description": "Find in the document what the comment describes and answer by highlighting it: a mark set named \"seek: …\", one mark per finding with a short note, listed in the left pane. Reply in one line only, saying how many were found." },
+    { "id": "open", "icon": "📂", "name": "Find & open", "hotkey": 7, "open": true,
+      "description": "Have the agent find and open what this points at, where a click cannot: a vague reference, a class or a role (\"the runner\"), the files behind a problem. A comment is a hint (\"its test\", \"show it in its folder\"). Find them, then `edit-md launch <docId> --to <id> <path>[:line[:column]]…` (`--reveal` shows them in their folder), or `--none \"<why>\"`; no reply. A path written in the text is a link already: just click it." },
     { "id": "setting", "icon": "⚙️", "name": "Setting", "color": "#64748b", "hidden": true,
       "description": "Change or add a setting of edit-md itself. Find it with `edit-md settings` and change it with `edit-md settings --set KEY=VALUE`, kept for this PC unless the comment asks for the repo; the open page shows it at once. When no setting fits, reply with the setting you would add instead of changing code." },
     { "id": "customize-page", "icon": "🎨", "name": "Customize the page", "color": "#db2777", "hidden": true,

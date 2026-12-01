@@ -56,6 +56,19 @@ public sealed class PathsInTextTests : IDisposable
         Assert.Equal(Notes, Found("notes.md:12 and notes.md#L3-L5")["notes.md:12"]);
 
     [Fact]
+    public void The_link_carries_the_line_as_an_anchor()
+    {
+        var hrefs = PathsInText.Find("notes.md:12:4, notes.md:30-35, notes.md#L3-L5 and notes.md", Plan, serveFolder: null).ToDictionary(found => found.Text, found => found.Href);
+        var file = new Uri(Notes).AbsoluteUri;
+
+        Assert.Equal([$"{file}#L12C4", $"{file}#L30", $"{file}#L3", file], [hrefs["notes.md:12:4"], hrefs["notes.md:30-35"], hrefs["notes.md#L3-L5"], hrefs["notes.md"]]);
+    }
+
+    [Fact]
+    public void A_path_the_agent_names_resolves_by_the_same_rule() =>
+        Assert.Equal(Notes, PathsInText.Resolve("notes.md", Plan, serveFolder: null));
+
+    [Fact]
     public void A_name_or_tail_one_tracked_file_ends_with_counts_and_a_shared_one_does_not()
     {
         var found = Found("`Server/Deep.cs`, `Deep.cs:20` and `Shared.cs`");

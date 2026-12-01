@@ -45,9 +45,9 @@ export async function rememberMishearing(heard, meant, layer) {
   return answer;
 }
 
-/** @param target a link as the document writes it; null for the document itself. */
-export async function openPath(target, linkText) {
-  const response = await fetch(`/api/docs/${docId}/open-path`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ target, linkText }) });
+/** @param target a link as the document writes it; null for the document itself. @param reveal Ctrl+click or Shift+click: shown selected in its folder instead. */
+export async function openPath(target, linkText, reveal = false) {
+  const response = await fetch(`/api/docs/${docId}/open-path`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ target, linkText, reveal }) });
   const answer = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(answer.error ?? `The server did not open it (${response.status}).`);
   return answer;

@@ -126,7 +126,7 @@ Hone the review editor as it is; the two big tasks wait in the background.
 3. **Run the tour (05) page by page**: deferred (2026-12-01), as the reviewer has walked it before; each change is tested instead on a throwaway page covering only what it touched.
 4. **Chat shortcuts (16)**: built and validated 2026-12-01, plan deleted.
 5. **Open from the page (22)**: built and validated 2026-12-01, plan deleted — links, paths written plainly and the file's own name open through the server, no AI in the path (`Server/Openers.cs`, `Server/PathsInText.cs`).
-6. **Open from text (15)** — the AI-routed opens, on 22's opener.
+6. **Open from text (15)**: built and validated 2026-12-01, plan deleted — 📂 Find & open, one loosely used label: the session names what a passage only hints at (`edit-md launch`), and each file opens as a click on its link would; `openers.json` gained program candidates and `{line}`, and Ctrl+click or Shift+click on a link shows it in its folder (`Server/ProgramLookup.cs`, `Server/Openers.cs`).
 7. **01c's leftovers** — highlight.js and KaTeX, feedback notes, the theme switch; dock side only if missed.
 
 Waiting on evidence, not effort: plan 09 step 5's second half (a stall on record) and step 8 (enough remembered corrections).

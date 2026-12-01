@@ -80,6 +80,7 @@ const state = {
   sending: false,
   nextId: 1,
   nextFix: 1,
+  nextFind: 1,
   activeId: null,
   draft: null,
   lastLabels: [],
@@ -167,10 +168,10 @@ function showFileName() {
   ui.file.replaceChildren(folder, fileName);
 }
 
-/** @param link null for the document's own path, shown in its folder. */
-async function openPath(link) {
+/** @param link null for the document's own path, shown in its folder. @param reveal Ctrl+click or Shift+click: shown in its folder instead of opened. */
+async function openPath(link, reveal = false) {
   try {
-    const opened = await api.openPath(link?.getAttribute("href") ?? null, link?.textContent.trim());
+    const opened = await api.openPath(link?.getAttribute("href") ?? null, link?.textContent.trim(), reveal);
     if (opened.problems) toast(`Opened, but a config file was not read: ${opened.problems.join("; ")}`, true);
     else if (opened.alreadyOpen) toast(`${fileNameOf(opened.path)} is already open in its own tab.`);
     else if (opened.url) window.open(opened.url, "_blank");
@@ -182,6 +183,7 @@ async function openPath(link) {
 
 const fileNameOf = (path) => path.split(/[\\/]/).pop();
 const OPENED = {
+  review: (name) => `Opened ${name} for review in a new tab.`,
   folder: (name) => `Opened the folder ${name}.`,
   reveal: (name) => `Showed ${name} in its folder.`,
   program: (name) => `Opened ${name} in its program.`,
@@ -655,6 +657,7 @@ function renderDraftChips() {
       noteInserted(popupBox);
     },
     onCommit: () => commitDraft({ sendNow: false }),
+    onOpen: findAndOpen,
   });
   selectLabels(state.draft.labels.filter((id) => usableLabels(state.draft.scope, state.draft.labels).some((label) => label.id === id)));
 }
@@ -844,6 +847,7 @@ async function onInbox(messages, isReplay) {
     else if (message.kind === "labels") labelsChanged = true;
     else if (message.kind === "setting") settingsChanged = true;
     else if (message.kind === "fix" && !isReplay) offerFix(message);
+    else if (message.kind === "launched" && !isReplay) noteLaunched(message.launched);
     else if (message.kind === "marks" || message.kind === "unmark") {
       applyMarkMessage(message);
       marksChanged = true;
@@ -980,6 +984,7 @@ function pickBlock(spot) {
 // Again on a text-less stamp removes it, or switches it to the armed label; an annotation with text is never touched.
 function stampBlock(block, label) {
   const span = blockSpan(block);
+  if (label.open) return askToOpen({ label: label.id, labels: [label.id], text: "", scope: "block", anchor: blockAnchor(block, span) });
   const stamped = state.annotations.find((annotation) => {
     const at = state.located.get(annotation.id);
     return annotation.scope === "block" && !annotation.text && annotation.status === "draft" && at?.start === span.start && at?.end === span.end;
@@ -996,8 +1001,15 @@ function stampBlock(block, label) {
   render();
 }
 
+const revealsLink = (event) => (event.ctrlKey || event.metaKey || event.shiftKey) && !event.altKey && event.target.closest("a[data-local]");
+
+// Ctrl+click or Shift+click on a link shows it in its folder; it must not extend a selection into a comment popup on the way.
+ui.doc.addEventListener("mousedown", (event) => {
+  if (revealsLink(event)) event.preventDefault();
+});
+
 ui.doc.addEventListener("mouseup", (event) => {
-  if (!altOnly(event)) setTimeout(onSelectionEnd, 0);
+  if (!altOnly(event) && !revealsLink(event)) setTimeout(onSelectionEnd, 0);
 });
 
 ui.doc.addEventListener("click", (event) => {
@@ -1006,7 +1018,7 @@ ui.doc.addEventListener("click", (event) => {
   const localLink = event.target.closest("a[data-local]");
   if (localLink && !altOnly(event) && !stamps) {
     event.preventDefault();
-    openPath(localLink);
+    openPath(localLink, !!revealsLink(event));
     return;
   }
   if (altOnly(event) || stamps) {
@@ -1066,6 +1078,38 @@ async function askForFix() {
     ui.fixSuggestion.hidden = true;
     toast(error.message, true);
   }
+}
+
+// 📂 Find & open (plan 15): the agent finds what the passage points at and the server opens it; the comment is a hint, and nothing is kept.
+function findAndOpen(label) {
+  const draft = state.draft;
+  if (!draft) return;
+  const { text, spokenRanges, alternatives } = popupBox.sources.read();
+  const anchor = draft.anchor && { ...draft.anchor, ...(draft.range && draft.scope !== "block" ? sourceBlock(draft.range) : {}) };
+  closePopover();
+  askToOpen({ label: label.id, labels: [label.id], text, scope: draft.scope, anchor, ...spokenOnWire({ spokenRanges, alternatives }) });
+}
+
+async function askToOpen(request) {
+  try {
+    const accepted = await api.postEvent({ kind: "find", annotations: [{ id: `o${state.nextFind++}`, ...request }] });
+    toast(accepted.agentListening ? "The agent is finding it…" : "The agent is busy; it opens when the agent is free.");
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function noteLaunched({ opened, refused, notOpened, problems, none }) {
+  if (none) return toast(`Nothing opened: ${none}`, true);
+  const named = (file) => `${fileNameOf(file.path)}${file.line ? `:${file.line}` : ""}`;
+  const said = [
+    opened.length === 1 ? (opened[0].alreadyOpen ? `${named(opened[0])} is already open in its own tab.` : OPENED[opened[0].way](named(opened[0])))
+    : opened.length ? `Opened ${opened.length} files: ${opened.map(named).join(", ")}.` : "",
+    refused?.length ? `Not opened: ${refused.map((one) => `${one.named} (${one.error})`).join("; ")}` : "",
+    notOpened?.length ? `Too many at once; not opened: ${notOpened.join(", ")}` : "",
+    problems?.length ? `(${problems.join("; ")})` : "",
+  ];
+  toast(said.filter(Boolean).join(" "), !opened.length || !!refused?.length);
 }
 
 /** With ⚙ "Fix with Local's transcript too", Local transcribes the comment's kept sound only now; a failure leaves the fix to Chrome's text alone. */
@@ -1240,6 +1284,7 @@ bindStamps({
   inReplyBox: () => document.activeElement === replyBox.textarea,
   pickInPopup: (label) => {
     if (!usableLabels(state.draft.scope).includes(label)) return;
+    if (label.open) return findAndOpen(label);
     const picked = state.draft.labels;
     selectLabels(picked.includes(label.id) ? picked.filter((id) => id !== label.id) : [label.id]);
   },

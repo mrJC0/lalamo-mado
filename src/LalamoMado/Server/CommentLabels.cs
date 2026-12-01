@@ -8,6 +8,7 @@ namespace LalamoMado.Server;
 /// <param name="Point">An insertion point instead of a span.</param>
 /// <param name="Hotkey">The digit from 1 to 9 that stamps this label with Alt+digit.</param>
 /// <param name="Hidden">A built-in gateway into edit-md's own configuration: left out of the chips, the palette and the hotkeys, reached from ⚙ or by asking.</param>
+/// <param name="Open">An action, not a remark (plan 15): picking it has the agent find what the passage points at and open it; nothing is kept.</param>
 public sealed record CommentLabel(
     string Id,
     string Icon,
@@ -18,7 +19,8 @@ public sealed record CommentLabel(
     bool? Point = null,
     string? Source = null,
     int? Hotkey = null,
-    bool? Hidden = null);
+    bool? Hidden = null,
+    bool? Open = null);
 
 /// <param name="Replace">true drops every list below this one instead of extending it.</param>
 public sealed record LabelList(CommentLabel[] Labels, bool Replace = false);

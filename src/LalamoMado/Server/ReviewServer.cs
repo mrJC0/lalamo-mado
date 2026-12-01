@@ -36,9 +36,9 @@ public static class ReviewServer
         builder.Services.AddSingleton(new CommentLabels(Path.Combine(clientDirectory, CommentLabels.FileName), CommentLabels.DefaultUserPath));
         builder.Services.AddSingleton(new SendButtons(Path.Combine(clientDirectory, SendButtons.FileName), SendButtons.DefaultUserPath));
         builder.Services.AddSingleton(new Glossary(Glossary.DefaultUserPath));
-        builder.Services.AddSingleton(new Openers(Openers.DefaultUserPath));
-        builder.Services.AddSingleton<SkillsRun>();
         var serveFolder = Environment.CurrentDirectory;
+        builder.Services.AddSingleton(new Openers(Openers.DefaultUserPath, sessionFolder: serveFolder));
+        builder.Services.AddSingleton<SkillsRun>();
         builder.Services.AddSingleton(services => new DelegatedRuns(services.GetRequiredService<CommentLabels>(), services.GetRequiredService<DocumentRegistry>(), serveFolder));
 
         var app = builder.Build();
@@ -276,7 +276,7 @@ public static class ReviewServer
             OpenChoice choice;
             try
             {
-                choice = openers.Choose(document.Path, request.Target, problems);
+                choice = openers.Choose(document.Path, request.Target, problems, request.Reveal);
                 if (choice.Way != OpenWays.Review)
                     openers.Launch(choice);
             }
@@ -305,6 +305,20 @@ public static class ReviewServer
                     _ => $"the reviewer opened {choice.Path} ({choice.Way}) from the {from}: note it, no reply; then re-arm `wait`",
                 },
             });
+            return Results.Ok(result);
+        });
+
+        // 📂 Find & open (plan 15): the agent names what a passage points at, and each opens by the rule a click on its link follows.
+        api.MapPost("/docs/{docId}/launch", (string docId, LaunchRequest request, DocumentRegistry registry, Openers openers) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (string.IsNullOrWhiteSpace(request.None) && request.Paths is not { Length: > 0 })
+                return Results.BadRequest(new { error = "Name the files to open, or say with --none why nothing opens." });
+            var result = string.IsNullOrWhiteSpace(request.None)
+                ? Launch(registry, document, openers, request.Paths!, request.Reveal, serveFolder, baseUrl)
+                : new LaunchResult([], None: request.None.Trim());
+            document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Launched, DateTimeOffset.Now, AnnotationId: request.To, Launched: result));
             return Results.Ok(result);
         });
 
@@ -426,6 +440,48 @@ public static class ReviewServer
     }
 
     const string ModelsKey = "delegated.models";
+    const int MostLaunchedAtOnce = 8;
+
+    static LaunchResult Launch(DocumentRegistry registry, ReviewDocument document, Openers openers, string[] named, bool reveal, string serveFolder, string baseUrl)
+    {
+        var opened = new List<LaunchedFile>();
+        var refused = new List<LaunchRefusal>();
+        var problems = new List<string>();
+        foreach (var one in named.Take(MostLaunchedAtOnce))
+        {
+            var (path, line, column) = Openers.SplitLine(one);
+            if (PathsInText.Resolve(path, document.Path, serveFolder) is not { } full)
+            {
+                refused.Add(new(one, "Nothing on disk answers to it."));
+                continue;
+            }
+            try
+            {
+                var choice = openers.ChooseFile(document.Path, full, line, column, reveal, problems);
+                if (choice.Way != OpenWays.Review)
+                {
+                    openers.Launch(choice);
+                    opened.Add(new(choice.Path, choice.Way, line));
+                    continue;
+                }
+                var (review, reopened) = registry.Open(choice.Path);
+                var alreadyOpen = reopened && review.BrowserConnected;
+                if (!review.BrowserConnected)
+                    BrowserLauncher.Open(DocUrl(baseUrl, review), newWindow: false);
+                opened.Add(new(choice.Path, choice.Way, line, review.DocId, alreadyOpen));
+            }
+            catch (OpenRefusal refusal)
+            {
+                refused.Add(new(one, refusal.Message));
+            }
+            catch (System.ComponentModel.Win32Exception startFailure)
+            {
+                refused.Add(new(one, $"Could not start it: {startFailure.Message}"));
+            }
+        }
+        return new([.. opened], refused.Count > 0 ? [.. refused] : null, named.Length > MostLaunchedAtOnce ? named[MostLaunchedAtOnce..] : null,
+            problems.Count > 0 ? [.. problems.Distinct()] : null);
+    }
 
     static RunChoice ChoiceFrom(AgentTicks ticks, SendButton? button) =>
         button is not null
@@ -490,6 +546,15 @@ public static class ReviewServer
                     Annotations = located,
                     Glossary = GlossaryFor(glossary, document, located, always: true),
                     Hint = $"correct misheard words against the document, then `push {docId} --fix {browserEvent.FixId}` (corrected text on stdin), then re-arm `wait`",
+                });
+                break;
+            case EventKinds.Find when located.Length == 1:
+                raised = registry.Raise(document, EventKinds.Find, e => e with
+                {
+                    Annotations = located,
+                    FileChanged = document.FileChangedOnDisk() ? true : null,
+                    Glossary = GlossaryFor(glossary, document, located),
+                    Hint = $"find what it points at, then `launch {docId} --to {located[0].Id} <path>[:line[:column]]…` (`--reveal` shows them in their folder), or `--none \"<why>\"`; no reply; then re-arm `wait`",
                 });
                 break;
             case EventKinds.Submit:

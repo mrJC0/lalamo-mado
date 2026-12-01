@@ -39,8 +39,9 @@ The agent receives `{label, text, quote, lines}`, reads only the lines it needs,
 - **Skills in comments.** Ctrl+Space inserts a `/skill` name from your own and the repo's skills.
 - **Open what the page names, at zero AI cost.** Click a link, a path written plainly in the text (`client/app.js:143`, `C:\notes\todo.txt`), or the file's own name in the top bar, and it opens at once.
   The server resolves the path by a fixed rule, with no model in the loop and no tokens spent: an `.md` opens as another review tab, a folder in the file manager, any other file in its app.
-  A script is only shown in its folder, never run.
+  A script is only shown in its folder, never run, and Ctrl+click or Shift+click shows any file there, selected.
   The agent hears of each open afterwards, so it can follow your work without ever being waited on.
+  What the text only hints at, "the runner" or the files behind a problem, 📂 *Find & open* hands to the agent: it names the files, and they open the same way.
 - **Rendering.** Server-side Markdig with source-line mapping; Mermaid diagrams and front matter render and can be annotated.
 - **Settings the agent can change.** ⚙ lists every setting; the agent reads and changes them with `edit-md settings`, and the open page updates at once.
 - **A page that is yours.** Plain HTML, JS and CSS with no build step, on a server that does the heavy lifting; see [Make it yours](#make-it-yours).
@@ -95,7 +96,7 @@ Getting there is a sentence away:
 - **Ask from the page.** ⚙ → *Customize the page*: say what you want, and the agent changes the page for you.
 - **Overlay.** Changed copies of a few files go into `~/.claude/edit-md/client/`; the server serves them first, and a reinstall keeps them.
 - **A whole variant.** Your own client folder, run with `serve --client <dir>` or `EDIT_MD_CLIENT_DIR`.
-- **Labels, send buttons and openers** are JSON: `comment_labels.json`, `send_buttons.json` and `openers.json` (the file manager, and a program per extension) in `~/.claude/edit-md/` (yours) or `<repo>/.claude/edit-md/` (the repo's).
+- **Labels, send buttons and openers** are JSON: `comment_labels.json`, `send_buttons.json` and `openers.json` (the file manager, and a program per extension that can take you to the line) in `~/.claude/edit-md/` (yours) or `<repo>/.claude/edit-md/` (the repo's).
 - **Settings** the agent finds and changes with `edit-md settings`; ⚙ → *Setting* or *New comment kind* asks for one from the page.
 
 ## How it works

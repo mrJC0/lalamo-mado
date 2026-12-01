@@ -1,7 +1,7 @@
 // Links in the rendered document (plan 22): a local one opens through the server, whether written as a link
 // or as a plain path the server found on disk; the web opens in a new tab.
 
-const HINT = "Click: the server opens it — an .md as a review tab, a folder in the file manager, anything else in its app";
+const HINT = "Click: the server opens it — an .md as a review tab, a folder in the file manager, anything else in its app\nCtrl+click or Shift+click: shows it selected in its folder";
 const KEPT_AS_IS = "a, pre, script, style, .mermaid";
 
 const isLocalPath = (href) => !/^[a-z][a-z0-9+.-]+:/i.test(href) || /^file:/i.test(href);

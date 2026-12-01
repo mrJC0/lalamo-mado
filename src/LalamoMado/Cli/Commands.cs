@@ -16,6 +16,9 @@ public static class Commands
           edit-md push <docId> [--to annotationId] [--quote TEXT] [--text MD] [--fix fixId]
                                                         reply into the page; markdown from --text or stdin;
                                                         --fix answers a fix request with the corrected text
+          edit-md launch <docId> --to <id> [--reveal] <path>[:line[:column]]...
+                                                        answer a find: open each file as a click on its link would;
+                                                        --reveal shows them in their folder; --none WHY says why nothing opens
           edit-md thread <docId> <id>                   a whole thread in order: quote, lines, every turn
           edit-md labels <docId> [--set | --clear]      the doc's effective label list; --set takes a session list on stdin
           edit-md buttons <docId> [--set | --clear]     the doc's send buttons; --set takes a session list on stdin
@@ -54,6 +57,7 @@ public static class Commands
                 "open" => await Open(Arguments.Parse(rest, "no-browser")),
                 "wait" => await Wait(Arguments.Parse(rest)),
                 "push" => await Push(Arguments.Parse(rest)),
+                "launch" => await Launch(Arguments.Parse(rest, "reveal")),
                 "thread" => await Thread(Arguments.Parse(rest)),
                 "labels" => await Labels(Arguments.Parse(rest, "set", "clear")),
                 "buttons" => await Buttons(Arguments.Parse(rest, "set", "clear")),
@@ -177,6 +181,16 @@ public static class Commands
         if (string.IsNullOrWhiteSpace(text))
             throw new UsageException("Nothing to push: pass --text or pipe markdown on stdin.");
         return await Relay(client => client.PostAsync($"/api/docs/{Uri.EscapeDataString(docId)}/push", new PushRequest(text.Trim(), args.Value("to"), args.Value("quote"), args.Value("fix"))));
+    }
+
+    static Task<int> Launch(Arguments args)
+    {
+        var docId = args.Positional.FirstOrDefault();
+        var paths = args.Positional.Skip(1).ToArray();
+        var none = args.Value("none");
+        if (docId is null || (paths.Length == 0 && none is null))
+            throw new UsageException("Usage: edit-md launch <docId> --to <id> [--reveal] <path>[:line[:column]]... | --none \"<why>\"");
+        return Relay(client => client.PostAsync($"/api/docs/{Uri.EscapeDataString(docId)}/launch", new LaunchRequest(args.Value("to"), paths, args.Has("reveal"), none)));
     }
 
     static Task<int> Thread(Arguments args)

@@ -392,6 +392,10 @@ body.stamping #doc { cursor: cell; }
 body.alt-down #popover .labels::after { color: var(--accent); }
 body.alt-down #popover .labels button[data-label] { background-color: color-mix(in srgb, var(--label-color, var(--accent)) 22%, var(--surface)); }
 #popover .labels button[aria-pressed="true"] { border-color: var(--accent); border-bottom-color: var(--label-color, var(--accent)); background: var(--reply-bg); }
+/* Open chips act instead of labelling, so they sit apart and never look picked. */
+#popover .labels .chip-rule { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
+#popover .labels button.open-chip { border-bottom-style: dotted; }
+body.alt-down #popover .labels button.open-chip { background-color: transparent; }
 .chip-tip {
   position: absolute;
   z-index: 1;

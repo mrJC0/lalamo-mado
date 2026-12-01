@@ -63,6 +63,7 @@ The last column says whether this event leaves its own document open:
 | `send` with `agent` | **Brief**: a separate run answers, and you only brief it | write a brief from what you know, free text, not the answer; `edit-md delegate <docId> --to <id>` with the brief on stdin | yes |
 | `send` with `button` | a send button with `by: "session"` | do what `button.instructions` say, by any means: a reply of your own, several runs compared, a workflow; answer with `push <docId> --to <id>` | yes |
 | `fix` | **✨ Fix** on a comment still being written | correct misheard words in its spoken parts against the document, the conversation and the event's `glossary`, returning the rest verbatim; `push <docId> --fix <fixId>` with the corrected text on stdin (plain text, no markdown) | yes |
+| `find` | **📂 Find & open** on a passage, or a block stamped with it | find what it points at, from the passage, its comment as a hint, the conversation and the repo ("the runner" → `DelegatedRuns.cs`), several files when it points at several; then `launch <docId> --to <id> <path>[:line[:column]]…`, with `--reveal` when the comment asks for the folder, or `--none "<why>"` naming the candidates when you cannot choose; no reply (see *Opening files*) | yes |
 | `send`, `mode: "silent"` | **Send drafts (N)** — a coherent group | work the group as a whole (e.g. edit the file); no reply | yes |
 | `submit`, `decision: "approve"` | **Approve** (no annotations) | change nothing; confirm in chat | no |
 | `submit`, `decision: "apply-review"` | **Apply & review** | apply the annotations, then `open` the same path → round N+1 in a new tab | yes |
@@ -96,6 +97,7 @@ An event whose `seq` you already handled is a redelivery (its `wait` died before
   - `good` — approved; leave it.
   - `reject` — rejected as it stands; drop it, or propose another way if one is obvious.
   - `seek` — find in the document what the comment describes and answer with a mark set named `seek: …`, one mark per finding with a short note; reply in one line only, saying how many were found.
+  - `open` — 📂 Find & open, an action: it arrives as a `find` event, never in a `send` or a `submit`.
   - `setting` — change or add a setting of edit-md itself; see *Settings*.
   - `customize-page` — change the review page itself: copy each file you change from `~/.claude/bin/edit-md/client/` into the overlay folder `~/.claude/edit-md/client/` and edit the copy, which the server serves instead and a reinstall keeps; reply with the files changed.
   - `new-kind` — add a label to `<git root>/.claude/edit-md/comment_labels.json`, or to `~/.claude/edit-md/comment_labels.json` when it is the reviewer's own, and check it with `edit-md labels <docId>`.
@@ -132,6 +134,23 @@ EOF
 - Any label id works; one in the label list takes its colour, any other a colour of its own.
 - Marks stay — across reloads, re-opens and rounds, following edits — until you drop them: `edit-md unmark <docId> <set>`, or `--all`. Answering a mark does not remove it; drop or update the set once the answer is in.
 
+## Opening files
+A path written in the text is a link already, and a click opens it with no AI; 📂 Find & open is for what a click cannot reach, used loosely.
+`edit-md launch` opens each path you name as a click on its link would: an `.md` as a review tab, a folder in the file manager, any other file in the program `openers.json` names for its extension, else in its app, and a script only shown in its folder.
+At most 8 open at once; the answer and the page name the rest.
+
+`openers.json`, in `~/.claude/edit-md/` (the reviewer's) or `<git root>/.claude/edit-md/` (the repo's), names the programs:
+```json
+{"extensions": {".cs": {"program": ["code.cmd", "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\bin\\code.cmd"],
+                        "arguments": "\"{sessionFolder}\" -g \"{path}:{line}:{column}\""}}}
+```
+- `program` lists candidates, and the first found on this PC wins: a name on `PATH`, an absolute path, or a pattern with `*` such as `%ProgramFiles%\JetBrains\JetBrains Rider *\bin\rider64.exe`, newest first.
+- With none found the file opens the usual way, and the page says why.
+- `arguments` is one template with `{path}`, `{folder}`, `{line}` and `{column}` (1 when unknown), `{programDir}`, and `{sessionFolder}`, the folder `serve` started in: VS Code given it opens the file in the session's window.
+- `folder` and `reveal`, in the same shape, replace the file manager.
+- A link's `#L20`, and a plain path's `:20`, reach `{line}` on a click too.
+- Asked for a program ("open .cs in Rider, at the line"), find it on this PC, work out how it takes a line (`--line {line}`, `-n{line}`, `:{line}`), write the entry into the reviewer's file, the repo's only when asked, and have the reviewer click a path link to try it.
+
 ## Settings
 When the reviewer asks for a behaviour of the page, in the chat or in a comment, look in the settings first: `edit-md settings [docId]` lists each with its description, value, default and where the value comes from.
 `edit-md settings [docId] --set KEY=VALUE` changes one, and every open page shows it at once; `--unset KEY` removes it from that scope again.
@@ -147,7 +166,7 @@ Propose a new setting only when none fits.
 - `edit-md glossary <docId>` — the reviewer's terms and known mishearings, merged, and the Whisper prompt made of them. They live in `<git root>/.claude/edit-md/glossary.json` and `~/.claude/edit-md/glossary.json` as `{"terms": [...], "mishearings": {"heard": "meant"}, "replace"?: true}`; a mishearing of several words (`"secret results"`, never `"secret"`) keeps an everyday word safe. The page adds to them when the reviewer chooses to remember a correction of dictated words, so a changed `glossary.json` in the repo is theirs.
 - `edit-md thread <docId> <id>` — a whole thread in order: quote, lines, every turn.
 - `edit-md events [docId]` — every event with its state (`pending` / `taken` / `delivered` / `superseded`); recovers a missed wake.
-- `edit-md labels <docId> --set` (`{"labels": [{id, icon, name, description, color?, hotkey?, hidden?}], "replace"?: true}` on stdin; `hotkey` is a digit from 1 to 9; `hidden` keeps a label off the chips) sets labels for this review only; `--clear` drops them. Lasting lists live in `<git root>/.claude/edit-md/comment_labels.json` and `~/.claude/edit-md/comment_labels.json`.
+- `edit-md labels <docId> --set` (`{"labels": [{id, icon, name, description, color?, hotkey?, hidden?, open?}], "replace"?: true}` on stdin; `hotkey` is a digit from 1 to 9; `hidden` keeps a label off the chips; `open: true` makes it an action that comes as a `find`) sets labels for this review only; `--clear` drops them. Lasting lists live in `<git root>/.claude/edit-md/comment_labels.json` and `~/.claude/edit-md/comment_labels.json`.
 - `edit-md stop` once the user is done reviewing; the server also ends with the session.
 - The page is plain files in `$HOME/.claude/bin/edit-md/client/`, meant to be tailored.
 - A reinstall overwrites them, so changed copies of a few files go into the overlay folder `~/.claude/edit-md/client/`, which the server serves first; a whole personal variant lives in its own folder and runs via `serve --client <dir>` or `EDIT_MD_CLIENT_DIR`.

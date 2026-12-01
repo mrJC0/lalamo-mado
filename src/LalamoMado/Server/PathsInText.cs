@@ -17,15 +17,12 @@ public static class PathsInText
 {
     static readonly Regex Url = new(@"[a-z][a-z0-9+.-]*://\S+", RegexOptions.IgnoreCase);
     static readonly Regex Candidate = new(
-        @"(?<![\w/\\.:~@+-])(?<path>(?:[A-Za-z]:[\\/]|~[\\/]|[\\/]|(?:\.\.?[\\/])+)?(?:\.?[\w@+~-]+(?:\.[\w@+~-]+)*[\\/])*\.?[\w@+~-]+(?:\.[\w@+~-]+)*[\\/]?)(?::\d+(?:[-:]\d+)?|#L\d+(?:-L\d+)?)?(?![\w/\\-])");
+        @"(?<![\w/\\.:~@+-])(?<path>(?:[A-Za-z]:[\\/]|~[\\/]|[\\/]|(?:\.\.?[\\/])+)?(?:\.?[\w@+~-]+(?:\.[\w@+~-]+)*[\\/])*\.?[\w@+~-]+(?:\.[\w@+~-]+)*[\\/]?)(?::(?<line>\d+)(?::(?<column>\d+)|-\d+)?|#L(?<line>\d+)(?:-L\d+)?)?(?![\w/\\-])");
     static readonly Regex Extension = new(@"\.[A-Za-z][A-Za-z0-9]*$");
 
     public static PathInText[] Find(string source, string documentPath, string? serveFolder)
     {
-        var repo = GitRoot.Of(documentPath) ?? (serveFolder is null ? null : GitRoot.Of(serveFolder));
-        string?[] folders = [Path.GetDirectoryName(documentPath), GitRoot.Of(documentPath), serveFolder, serveFolder is null ? null : GitRoot.Of(serveFolder)];
-        var bases = folders.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var tracked = new Lazy<string[]>(() => repo is null ? [] : TrackedFiles(repo));
+        var (bases, repo, tracked) = Places(documentPath, serveFolder);
         var tried = new HashSet<string>();
         var found = new List<PathInText>();
         foreach (Match match in Candidate.Matches(Url.Replace(source, " ")))
@@ -34,10 +31,28 @@ public static class PathsInText
             if (!tried.Add(match.Value) || !(path.IndexOfAny(['/', '\\']) >= 0 || Extension.IsMatch(path)))
                 continue;
             if (Locate(path, bases, repo, tracked) is { } full)
-                found.Add(new(match.Value, full, new Uri(full).AbsoluteUri));
+                found.Add(new(match.Value, full, new Uri(full).AbsoluteUri + LineAnchor(match)));
         }
         return [.. found];
     }
+
+    /// <summary>A path the agent names, by the same rule as one written in the text; null when nothing on disk answers to it.</summary>
+    public static string? Resolve(string path, string documentPath, string? serveFolder)
+    {
+        var (bases, repo, tracked) = Places(documentPath, serveFolder);
+        return Locate(path, bases, repo, tracked);
+    }
+
+    static (string[] Bases, string? Repo, Lazy<string[]> Tracked) Places(string documentPath, string? serveFolder)
+    {
+        var repo = GitRoot.Of(documentPath) ?? (serveFolder is null ? null : GitRoot.Of(serveFolder));
+        string?[] folders = [Path.GetDirectoryName(documentPath), GitRoot.Of(documentPath), serveFolder, serveFolder is null ? null : GitRoot.Of(serveFolder)];
+        return (folders.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), repo, new(() => repo is null ? [] : TrackedFiles(repo)));
+    }
+
+    // GitHub's form, which Openers reads back: a click opens the file at its line where the program takes one.
+    static string LineAnchor(Match match) =>
+        !match.Groups["line"].Success ? "" : $"#L{match.Groups["line"].Value}{(match.Groups["column"].Success ? $"C{match.Groups["column"].Value}" : "")}";
 
     static string? Locate(string path, string[] bases, string? repo, Lazy<string[]> tracked)
     {

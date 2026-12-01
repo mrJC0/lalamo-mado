@@ -1075,9 +1075,60 @@ try {
   assert.deepEqual(await linksPage.eval(`(() => { const folder = document.querySelector("#file .file-folder"); return [folder.textContent.replaceAll("\\u200E", ""), document.querySelector("#file").lastChild.textContent, getComputedStyle(folder).fontSize]; })()`),
     [longLinksDir + sep, "links.md", "11px"], "its folders in small type before the file's name");
   cli(["settings", linksDoc.docId, "--unset", "bar.fullPath", "--scope", "document"]);
+  check("open from the page: a local link opens an .md as a review tab, or says it is open; a script shows in its folder, a missing file says so; the file name shows it in its folder; the agent hears each open; a path written plainly opens too, ⚙ turns that off; the full path in small type");
+
+  // 📂 Find & open (plan 15): the chip asks the session, which names the files; each opens as a click on its link would, at its line.
+  writeFileSync(join(linksDir, "todo.txt"), "one\n");
+  writeFileSync(join(workDir, "openers.json"), JSON.stringify({ folder: { program: fakeOpen, arguments: '"{path}"' }, reveal: { program: fakeOpen, arguments: '/select,"{path}"' },
+    extensions: { ".txt": { program: ["no-such-editor", fakeOpen], arguments: '-g "{path}:{line}:{column}"' } } }));
+  assert.ok((await linksPage.eval(`document.querySelectorAll("#doc a.path-link")[1].getAttribute("href")`)).endsWith("#L3"), "a path link carries its line as #L3");
+  const cardsBeforeFind = await linksPage.eval(`document.querySelectorAll("#annotations .item").length`);
+  await linksPage.eval(pageHelpers);
+  await linksPage.eval(`__select("Written plainly", 0)`);
+  await linksPage.waitFor(`!document.querySelector("#popover").hidden`, "the popup on the passage");
+  assert.deepEqual(await linksPage.eval(`(() => { const chips = [...document.querySelectorAll("#popover .labels > *")]; const rule = chips.findIndex((c) => c.classList.contains("chip-rule")); return [rule > 0, chips[rule + 1]?.dataset.label, chips[rule + 1]?.classList.contains("open-chip")]; })()`),
+    [true, "open", true], "the open chip sits apart, after a rule");
+  await linksPage.eval(`document.querySelector("#popover textarea").value = "its todo list"`);
+  event = waitForEvent(linksDoc.docId);
+  await sleep(300);
+  await linksPage.eval(`document.querySelector('#popover button.open-chip[data-label="open"]').click()`);
+  const find = await event;
+  assert.deepEqual([find.kind, find.annotations[0].label, find.annotations[0].quote, find.annotations[0].text], ["find", "open", "Written plainly", "its todo list"], "the session gets a find with the passage and the hint");
+  assert.match(find.hint, /launch/);
+  await linksPage.waitFor(`document.querySelector("#popover").hidden && document.querySelectorAll("#annotations .item").length === ${cardsBeforeFind}`, "the popup closes and nothing is kept");
+  const runsBefore = programRuns().length;
+  const launched = cli(["launch", linksDoc.docId, "--to", find.annotations[0].id, "todo.txt:12", "assets", "gone.txt"]);
+  assert.deepEqual(launched.opened.map((file) => [file.way, file.path, file.line ?? null]), [["program", join(longLinksDir, "todo.txt"), 12], ["folder", join(longLinksDir, "assets"), null]], "each opens as a click would, the line kept");
+  assert.equal(launched.refused[0].named, "gone.txt");
+  assert.equal(launched.problems, undefined, "a candidate not on this PC is passed over quietly for the next");
+  for (let tries = 0; tries < 50 && programRuns().length < runsBefore + 2; tries++) await sleep(100);
+  assert.deepEqual(programRuns().slice(runsBefore).sort(), [`-g ${join(longLinksDir, "todo.txt")}:12:1`, join(longLinksDir, "assets")].sort(), "the program gets the path at its line");
+  await linksPage.waitFor(`document.querySelector("#banner").textContent.includes("Opened 2 files: todo.txt:12, assets") && document.querySelector("#banner").textContent.includes("Not opened: gone.txt")`, "the page says what opened and what did not");
+  cli(["launch", linksDoc.docId, "--to", find.annotations[0].id, "--none", "two lists; which one?"]);
+  await linksPage.waitFor(`document.querySelector("#banner").textContent === "Nothing opened: two lists; which one?"`, "--none puts the reason in the page");
+  assert.equal((await waitForEvent(linksDoc.docId, 2)).kind, "timeout", "the agent hears nothing back of its own launch");
+  check("find & open: the open chip sits apart and sends a find, keeping nothing; launch opens each file by the link rule at its line, passing over a missing program and naming what did not open; --none says why in the page");
+
+  const clickWithModifier = async (selector, modifiers) => {
+    const { x, y } = await linksPage.eval(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    await linksPage.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1, modifiers });
+    await linksPage.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1, modifiers });
+  };
+  assert.match(await linksPage.eval(`document.querySelector('a[href="notes.md"]').title`), /Ctrl\+click or Shift\+click: shows it selected in its folder/, "the link's hover says so");
+  for (const [modifier, name] of [[2, "Ctrl"], [8, "Shift"]]) {
+    const runsBeforeReveal = programRuns().length;
+    event = waitForEvent(linksDoc.docId);
+    await sleep(300);
+    await clickWithModifier('a[href="notes.md"]', modifier);
+    const shown = await event;
+    assert.deepEqual([shown.opened.way, shown.opened.path], ["reveal", join(longLinksDir, "notes.md")], `${name}+click shows even an .md in its folder`);
+    for (let tries = 0; tries < 50 && programRuns().length < runsBeforeReveal + 1; tries++) await sleep(100);
+    assert.equal(programRuns().at(-1), `/select,${join(longLinksDir, "notes.md")}`);
+    assert.ok(await linksPage.eval(`document.querySelector("#popover").hidden`), "and opens no comment popup on the way");
+  }
   await fetch(browser.endpoint(`/json/close/${(await notesTab()).id}`));
   await linksPage.close();
-  check("open from the page: a local link opens an .md as a review tab, or says it is open; a script shows in its folder, a missing file says so; the file name shows it in its folder; the agent hears each open; a path written plainly opens too, ⚙ turns that off; the full path in small type");
+  check("Ctrl+click or Shift+click on a link shows the file selected in its folder, with no popup; the hover says so");
 
   const dictate = (...guesses) => `(async () => {
     __fakeMic();
@@ -1471,7 +1522,7 @@ try {
   assert.ok(await paletteOpen(), "Ctrl+Shift tapped opens the palette");
   assert.deepEqual(
     await page.eval(`[...document.querySelectorAll("#label-palette .tile")].map((tile) => [tile.dataset.label, tile.querySelector(".tile-name").textContent, tile.querySelector(".tile-digit")?.textContent ?? "", tile.classList.contains("greyed")])`),
-    [["comment", "Comment", "", false], ["question", "Question", "4", false], ["change", "Change", "", false], ["remove", "Remove", "", false], ["insert", "Insert here", "", true], ["good", "Looks good", "5", false], ["reject", "Not this", "6", false], ["seek", "Seek", "", false]],
+    [["comment", "Comment", "", false], ["question", "Question", "4", false], ["change", "Change", "", false], ["remove", "Remove", "", false], ["insert", "Insert here", "", true], ["good", "Looks good", "5", false], ["reject", "Not this", "6", false], ["seek", "Seek", "", false], ["open", "Find & open", "7", false]],
     "every label as a tile, with its digit; a point label is greyed",
   );
   await page.eval(`document.querySelector('#label-palette [data-label="reject"]').dispatchEvent(new PointerEvent("pointerenter"))`);
