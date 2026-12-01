@@ -63,8 +63,8 @@ addEventListener("pagehide", () => {
 });
 
 // The open long-poll doubles as the tab's heartbeat: once it lapses before a submit, the server reports "aborted".
-// The first, short poll replays what the agent pushed before this page load.
-export async function pollInbox(onMessages, onLink) {
+// The first, short poll replays what the agent pushed before this page load; `onCaughtUp` runs once it has.
+export async function pollInbox(onMessages, onLink, onCaughtUp = () => {}) {
   let after = 0;
   let isReplay = true;
   while (!inbox.signal.aborted) {
@@ -81,6 +81,7 @@ export async function pollInbox(onMessages, onLink) {
         after = messages[messages.length - 1].seq;
         await onMessages(messages, isReplay);
       }
+      if (isReplay) onCaughtUp();
       isReplay = false;
     } catch {
       if (inbox.signal.aborted) return;

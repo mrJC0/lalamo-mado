@@ -15,8 +15,10 @@
     <span id="saved-at" hidden></span>
     <span id="build" hidden>DEV</span>
     <button id="changes-toggle" type="button" aria-pressed="true" hidden title="Show or hide the marks of what changed since you last saw this document">Changes</button>
-    <span class="spacer"></span>
-    <span id="banner" role="status" hidden></span>
+    <div id="bar-middle">
+      <nav id="chats" aria-label="Chats"></nav>
+      <span id="banner" role="status" hidden></span>
+    </div>
     <button id="stamp-toggle" type="button" title="Label stamp: pick a label, then click blocks until you tap Alt or press Esc — Ctrl+Shift, tapped; tapped twice repeats the last label">🏷</button>
     <button id="general" type="button" title="A comment on the document as a whole">+ General</button>
     <button id="send-drafts" type="button" disabled title="Send every draft to the agent as one group, without a reply, and keep reviewing">Send drafts</button>
@@ -82,6 +84,7 @@
             <option value="document">Document order</option>
             <option value="created">Newest first</option>
             <option value="edited">Last edited</option>
+            <option value="active">Last active</option>
           </select>
           <p id="empty" class="muted">Select text in the document to annotate it.</p>
           <ol id="annotations"></ol>
@@ -151,6 +154,7 @@
   <section id="thread-panel" role="dialog" aria-label="Thread" hidden>
     <header class="thread-head">
       <strong class="thread-title"></strong>
+      <button type="button" class="pin" data-act="pin" aria-pressed="false" title="Pin this chat: its chip stays at the front of the top bar and is never pushed out">📌</button>
       <span class="spacer"></span>
       <button type="button" class="place-toggle" aria-expanded="false" title="Where this panel opens">⤢ Place</button>
       <button type="button" data-act="close" title="Close — Esc">×</button>

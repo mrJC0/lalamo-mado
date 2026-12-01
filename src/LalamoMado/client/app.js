@@ -17,6 +17,7 @@ import { bindRemembering } from "./remember.js";
 import { trackSources } from "./spoken.js";
 import { bindThreads, closeThreadView, openThreadCard, openThreadPanel, progressNode, refreshThreadViews, replyBox, threadPanelOpen, turnNode } from "./thread.js";
 import { bindMarks, applyMarkMessage, locateMarks, markAt, markHighlights, paintMarkTicks, markCount } from "./marks.js";
+import { bindChats, chatActivity, closeChatsMenu, isPinned, noteClosed, noteOpened, renderChats, restoreChats, savedChats, togglePin } from "./chats.js";
 import { setLabels, allLabels, labelFor, labelIdsOf, highlightOf, highlightNames, renderChips, markChips, insertTag } from "./labels.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -71,6 +72,10 @@ const state = {
   settledSuggestions: new Set(),
   // The inbox's place of the last re-render from disk: edits before it have been seen.
   reloadedAtSeq: 0,
+  // The inbox has replayed what came before this page load: until then the chat strip would not see every chat.
+  caughtUp: false,
+  // Submitted: what the page kept is forgotten, and nothing may write it back.
+  ended: false,
   sending: false,
   nextId: 1,
   nextFix: 1,
@@ -91,8 +96,9 @@ restorePaneWidths();
 const storageKey = () => `edit-md:${state.view.instance}:${api.docId}`;
 
 function save() {
+  if (state.ended) return;
   try {
-    localStorage.setItem(storageKey(), JSON.stringify({ annotations: state.annotations, followUps: state.followUps, settledSuggestions: [...state.settledSuggestions], nextId: state.nextId }));
+    localStorage.setItem(storageKey(), JSON.stringify({ annotations: state.annotations, followUps: state.followUps, settledSuggestions: [...state.settledSuggestions], nextId: state.nextId, chats: savedChats() }));
   } catch {}
 }
 
@@ -110,6 +116,7 @@ function restore() {
     state.followUps = saved.followUps ?? [];
     state.settledSuggestions = new Set(saved.settledSuggestions ?? []);
     state.nextId = saved.nextId ?? state.annotations.length + 1;
+    restoreChats(saved.chats);
   } catch {}
 }
 
@@ -284,6 +291,7 @@ function render() {
   renderSubmit();
   renderOutlineBadges([...state.located.values()].map((at) => at.start));
   refreshThreadViews();
+  if (state.caughtUp) renderChats(chatList());
 }
 
 // Annotations restored from before timestamps existed fall back to their id order.
@@ -292,6 +300,7 @@ const ORDERINGS = {
   document: (annotation) => (annotation.scope === "general" ? -1 : state.located.get(annotation.id)?.start ?? Number.MAX_SAFE_INTEGER),
   created: (annotation) => -createdOf(annotation),
   edited: (annotation) => -(annotation.editedAt ?? createdOf(annotation)),
+  active: (annotation) => -(chatActivity(annotation.id) ?? annotation.editedAt ?? createdOf(annotation)),
 };
 
 function renderAnnotations() {
@@ -430,7 +439,45 @@ function threadFor(id) {
     mayEdit: run?.mayEdit,
     // A run shows its own progress, and one that failed will not answer.
     awaitingSince: askedAt > answeredAt && (!run || run.state === "done") ? askedAt : null,
+    pinned: isPinned(id),
   };
+}
+
+// A chat: a thread you sent into with Send now, or one the agent answered; drafts and an unanswered silent group are none.
+function chatList() {
+  const ids = new Set([...state.annotations.filter((annotation) => annotation.askedAt).map((annotation) => annotation.id), ...state.replies.map(threadIdOf)]);
+  return [...ids].map((id) => {
+    const annotation = state.annotations.find((candidate) => candidate.id === id);
+    const thread = threadFor(id);
+    const replies = thread.turns.filter((turn) => turn.by === "agent");
+    const sends = thread.turns.filter((turn) => turn.by === "reviewer").map((turn) => turn.at);
+    const labels = annotation ? labelIdsOf(annotation).map(labelFor) : [];
+    const firstLine = replies[0] && firstLineOf(replies[0].html);
+    return {
+      id,
+      icons: labels.map((label) => label.icon).join(""),
+      // 🤖 already says who started it, so the agent's own thread shows what it said.
+      text: annotation?.text || thread.quote || firstLine || "From the agent",
+      comment: annotation?.text,
+      quote: thread.quote,
+      lines: annotation?.lines,
+      lastSendAt: Math.max(annotation?.askedAt ?? 0, ...sends),
+      // A silent group's send does not count as coming back, but the hover still says when it went.
+      lastSentAt: Math.max(annotation?.sentAt ?? annotation?.askedAt ?? 0, ...sends),
+      firstReplyAt: replies[0]?.at,
+      lastReplyAt: replies.at(-1)?.at,
+      firstLine,
+      startedByAgent: !annotation?.askedAt,
+      waiting: !!thread.awaitingSince || thread.run?.state === "waiting" || thread.run?.state === "answering",
+      mayEdit: !!thread.mayEdit,
+    };
+  });
+}
+
+function firstLineOf(html) {
+  const holder = document.createElement("div");
+  holder.innerHTML = html;
+  return holder.textContent.trim().split(/\n/)[0].slice(0, 80);
 }
 
 // What a reply offers wherever it shows: a run's suggested rewrite, and a way to see what it did to the document.
@@ -676,7 +723,8 @@ async function sendMidRead(annotations, mode, agent) {
     const accepted = await api.postEvent({ kind: "send", mode, annotations: annotations.map(toWire), agent });
     for (const annotation of annotations) {
       annotation.status = accepted.delegated ? "delegated" : accepted.agentListening ? "sent" : "queued";
-      if (mode === "reply") annotation.askedAt = Date.now();
+      annotation.sentAt = Date.now();
+      if (mode === "reply") annotation.askedAt = annotation.sentAt;
     }
     applyLocated(accepted.located);
     save();
@@ -733,6 +781,7 @@ async function submit(decision) {
 
 // Submit is the deliberate end of a review: the page closes itself. Closing the tab without it is an abort.
 function endReview(outcome) {
+  state.ended = true;
   api.stopInbox();
   forget();
   window.close();
@@ -788,6 +837,11 @@ async function onInbox(messages, isReplay) {
   }
   if (messages.some((m) => m.kind === "reply")) toast("The agent replied.");
   if (shouldReload) toast("The document changed on disk and was re-rendered.");
+}
+
+function catchUp() {
+  state.caughtUp = true;
+  renderChats(chatList());
 }
 
 function noteRun({ annotationId: thread, runState, by, error, at, mayEdit }) {
@@ -1038,7 +1092,7 @@ ui.popover.addEventListener("keydown", (event) => {
 
 // Esc closes the topmost thing, one at a time.
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || closeSkillPicker() || closePalette()) return;
+  if (event.key !== "Escape" || closeSkillPicker() || closePalette() || closeChatsMenu()) return;
   if (!ui.popover.hidden) {
     if (!closePlaceMenu()) closePopover();
   } else if (!closeThreadView()) dropPick();
@@ -1111,10 +1165,14 @@ bindThreads({
   sendFollowUp,
   replyExtras,
   cancelRun: (thread) => api.cancelRun(thread),
+  onOpened: noteOpened,
+  onClosed: noteClosed,
+  togglePin,
   onPlaceKept: (scope) => toast(`The thread panel opens here for ${SCOPE_NAMES[scope]}.`),
   onPlaceReset: () => toast("Back to the default place."),
   toast,
 });
+bindChats({ open: (id) => openThreadPanel(id), changed: save });
 bindMarks({
   resolve: ({ hit, range, set, mark }) =>
     openPopover({ scope: "span", anchor: { ...describe(state.index, hit.start, hit.end), ...sourceBlock(range) }, range, start: hit.start, end: hit.end, labels: defaultLabels("span"), text: "", mark: { id: mark.id, set } }),
@@ -1174,7 +1232,7 @@ await loadSkills();
 try {
   await loadDocument({ first: true });
   if (state.view.submitted) endReview("This review was already submitted.");
-  else api.pollInbox(onInbox, onLink);
+  else api.pollInbox(onInbox, onLink, catchUp);
 } catch (error) {
   ui.doc.textContent = error.message;
   onLink(false, error.message);

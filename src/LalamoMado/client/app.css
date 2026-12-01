@@ -77,6 +77,31 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 #bar .divider { align-self: stretch; width: 1px; margin: 8px 8px; background: var(--border); }
 #bar button { flex-shrink: 0; white-space: nowrap; }
 #file { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The chat strip: chips of one width in whole slots, so a shown chip never moves. A narrow bar keeps room for +N ▾. */
+#bar-middle { --chip-width: 150px; --chips-more-width: 52px; --chips-rule-width: 1px; position: relative; flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; align-items: center; }
+#bar-middle:has(.has-chats) { min-width: var(--chips-more-width); }
+#chats { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.chat-chip, .chat-slot { flex: none; width: var(--chip-width); height: 28px; }
+.chat-chip { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow: hidden; }
+.chat-chip.open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.chat-chip.may-edit { border-color: var(--bad); }
+.chat-chip.open.may-edit { box-shadow: 0 0 0 1px var(--bad); }
+.chat-chip.flash { animation: flash 1.2s ease-out; }
+#bar .chat-chip button { flex-shrink: 1; border: none; border-radius: 0; background: transparent; height: 100%; }
+.chat-chip .chip-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 2px 0 8px; font-size: 12px; }
+.chip-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+.chip-state.unread, .chats-unread { color: var(--accent); }
+.chat-chip .chip-pin { flex: none; padding: 0 5px; font-size: 11px; visibility: hidden; }
+.chat-chip:hover .chip-pin, .chat-chip.pinned .chip-pin { visibility: visible; }
+.chats-rule { flex: none; align-self: stretch; width: var(--chips-rule-width); margin: 10px 0; background: var(--muted); }
+.chats-more-box { position: relative; flex: none; margin-left: auto; }
+#bar .chats-more { width: var(--chips-more-width); padding: 4px 4px; font-size: 12px; }
+.chats-unread { margin-left: 2px; }
+.chats-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; gap: 2px; width: 320px; max-height: 60vh; overflow: auto; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.chats-menu button { display: flex; align-items: center; gap: 4px; width: 100%; border: none; text-align: left; font-size: 12px; }
+.chats-menu button:hover { background: var(--reply-bg); }
+#thread-panel .pin { border: none; background: transparent; padding: 2px 6px; opacity: 0.45; }
+#thread-panel .pin[aria-pressed="true"] { opacity: 1; }
 #saved-at { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; }
 #build { flex: none; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: #ffffff; background: #d97706; cursor: help; }
 #submit, #apply-silent { padding: 5px 14px; font-weight: 600; }
@@ -477,9 +502,14 @@ body.alt-down #popover .labels button[data-label] { background-color: color-mix(
 #settings .setting-note { margin: 0; color: var(--muted); }
 #settings #setting-glossary { max-width: 420px; margin: 0; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
 
+/* The status message covers the chat strip's right end while it is up; the slots stay as they are. */
 #banner {
-  flex: 0 20 auto;
-  min-width: 0;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  max-width: 70%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

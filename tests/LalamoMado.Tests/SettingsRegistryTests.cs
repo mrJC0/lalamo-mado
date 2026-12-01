@@ -22,7 +22,7 @@ public sealed class SettingsRegistryTests
     {
         Assert.Contains("true or false", Assert.Throws<SettingRefusal>(() => SettingsRegistry.Parse(Named("scroll.adaptive"), "maybe")).Message);
         Assert.Contains("from 0 to 10", Assert.Throws<SettingRefusal>(() => SettingsRegistry.Parse(Named("labels.descriptionDelaySeconds"), "11")).Message);
-        Assert.Contains("document, created, edited", Assert.Throws<SettingRefusal>(() => SettingsRegistry.Parse(Named("annotations.order"), "random")).Message);
+        Assert.Contains("document, created, edited, active", Assert.Throws<SettingRefusal>(() => SettingsRegistry.Parse(Named("annotations.order"), "random")).Message);
     }
 
     [Fact]

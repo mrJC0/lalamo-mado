@@ -10,6 +10,7 @@ import { trackSources } from "./spoken.js";
 
 const panel = document.querySelector("#thread-panel");
 const panelTitle = panel.querySelector(".thread-title");
+const panelPin = panel.querySelector(".pin");
 const panelTurns = panel.querySelector(".thread-turns");
 const replyForm = panel.querySelector(".thread-reply");
 const replyText = replyForm.querySelector("textarea");
@@ -60,9 +61,12 @@ let cardThreadId = null;
 let shownTurnCount = 0;
 let renderedPanel = "";
 let renderedCard = "";
-let callbacks = { threadFor: () => null, sendFollowUp: async () => false, replyExtras: () => [], cancelRun: () => {}, onPlaceKept: () => {}, onPlaceReset: () => {}, toast: () => {} };
+let callbacks = { threadFor: () => null, sendFollowUp: async () => false, replyExtras: () => [], cancelRun: () => {}, onOpened: () => {}, onClosed: () => {}, togglePin: () => {}, onPlaceKept: () => {}, onPlaceReset: () => {}, toast: () => {} };
 
-/** `threadFor(id)` builds { id, title, quote, comment, turns, run, mayEdit, awaitingSince }; `sendFollowUp(id, reading)` says whether it went; `replyExtras(turn)` adds what a reply offers. */
+/**
+ * `threadFor(id)` builds { id, title, quote, comment, turns, run, mayEdit, awaitingSince, pinned }; `sendFollowUp(id, reading)` says whether it went;
+ * `replyExtras(turn)` adds what a reply offers; `onOpened(id, { panel })` and `onClosed()` follow the panel and the small card.
+ */
 export function bindThreads(handlers) {
   callbacks = handlers;
 }
@@ -84,6 +88,7 @@ export function openThreadPanel(id, { reply = false } = {}) {
   shownTurnCount = 0;
   renderedPanel = "";
   renderPanel();
+  callbacks.onOpened(id, { panel: true });
   // With ⚙ "dictate as soon as a comment opens", any way of opening the chat is a way of answering in it.
   const answering = reply || preference("dictation.always", false);
   // Opened before the focus moves in, as in the comment popup.
@@ -96,6 +101,7 @@ export function openThreadCard(id, { x, y }) {
   card.hidden = false;
   renderedCard = "";
   renderCard();
+  callbacks.onOpened(id, { panel: false });
   Object.assign(card.style, {
     left: `${Math.max(CARD_MARGIN, Math.min(x, window.innerWidth - CARD_WIDTH - CARD_MARGIN))}px`,
     top: `${Math.max(CARD_MARGIN, Math.min(y + CARD_MARGIN, window.innerHeight - CARD_HEIGHT - CARD_MARGIN))}px`,
@@ -184,6 +190,7 @@ function closePanel() {
   remembering.clear();
   panelThreadId = null;
   panel.hidden = true;
+  callbacks.onClosed();
 }
 
 function closeCard() {
@@ -199,6 +206,8 @@ function renderPanel() {
   if (content === renderedPanel) return;
   renderedPanel = content;
   panelTitle.textContent = thread.title;
+  panelPin.setAttribute("aria-pressed", String(!!thread.pinned));
+  panelPin.title = thread.pinned ? "Unpin this chat: its chip goes back among the others in the top bar" : "Pin this chat: its chip stays at the front of the top bar and is never pushed out";
   panel.classList.toggle("may-edit", !!thread.mayEdit);
   const atBottom = panelTurns.scrollHeight - panelTurns.scrollTop - panelTurns.clientHeight < 40;
   panelTurns.replaceChildren(...turnsOf(thread));
@@ -268,6 +277,10 @@ panel.addEventListener("click", (event) => {
   const actor = event.target.closest("[data-act]");
   const act = actor?.dataset.act;
   if (act === "close") closePanel();
+  if (act === "pin") {
+    callbacks.togglePin(panelThreadId);
+    renderPanel();
+  }
   if (act === "keep") {
     box.keep(actor.dataset.scope);
     callbacks.onPlaceKept(actor.dataset.scope);

@@ -124,7 +124,7 @@ Hone the review editor as it is; the two big tasks wait in the background.
 1. **Session wait (20)**: landed 2026-11-30, validated on two tabs 2026-12-01, plan deleted — a tab that says truthfully whether the agent listens, and one `wait` for the session.
 2. **Housekeeping**: done 2026-11-30, with the release installed from `e78903c` and 19 retired; 17 stays until settings are confirmed in real use.
 3. **Run the tour (05) page by page**: deferred (2026-12-01), as the reviewer has walked it before; each change is tested instead on a throwaway page covering only what it touched.
-4. **Chat shortcuts (16).**
+4. **Chat shortcuts (16)**: built and validated 2026-12-01, plan deleted.
 5. **Open from the page (22)** — the server opens what the page names, no AI in the path; split out of 21.
 6. **Open from text (15)** — the AI-routed opens, on 22's opener.
 7. **01c's leftovers** — highlight.js and KaTeX, feedback notes, the theme switch; dock side only if missed.
