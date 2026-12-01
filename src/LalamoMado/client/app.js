@@ -18,6 +18,7 @@ import { trackSources } from "./spoken.js";
 import { bindThreads, closeThreadView, openThreadCard, openThreadPanel, progressNode, refreshThreadViews, replyBox, threadPanelOpen, turnNode } from "./thread.js";
 import { bindMarks, applyMarkMessage, locateMarks, markAt, markHighlights, paintMarkTicks, markCount } from "./marks.js";
 import { bindChats, chatActivity, closeChatsMenu, isPinned, noteClosed, noteOpened, renderChats, restoreChats, savedChats, togglePin } from "./chats.js";
+import { prepareLinks, linkPaths, unlinkPaths } from "./links.js";
 import { setLabels, allLabels, labelFor, labelIdsOf, highlightOf, highlightNames, renderChips, markChips, insertTag } from "./labels.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -139,21 +140,53 @@ async function loadDocument({ first }) {
   const view = await api.fetchDocument();
   if (!first && view.hash === state.view.hash) return;
   state.view = view;
-  ui.file.textContent = view.fileName;
-  ui.file.title = view.path;
+  showFileName();
+  ui.file.title = `${view.path}
+Click: show it in its folder`;
   showSavedAt(new Date(view.savedAt));
   showBuild(view);
   document.title = `${isDevBuild() ? "[dev] " : ""}${view.fileName} — edit-md`;
   ui.doc.innerHTML = view.html;
-  for (const link of ui.doc.querySelectorAll("a[href]")) {
-    if (!link.getAttribute("href").startsWith("#")) Object.assign(link, { target: "_blank", rel: "noopener" });
-  }
+  prepareLinks(ui.doc);
+  if (preference("links.paths", true)) linkPaths(ui.doc, view.paths);
   if (first) restore();
   setChanges(view.changes ?? []);
   reindex();
   // Diagrams arrive later and change the text; re-anchoring is just another harmless re-render.
   renderDiagrams(ui.doc).then(() => ui.doc.querySelector("pre.mermaid") && reindex());
 }
+
+function showFileName() {
+  const { path, fileName } = state.view;
+  if (!preference("bar.fullPath", false)) {
+    ui.file.textContent = fileName;
+    return;
+  }
+  // The folders in small type, cut from the left when the bar is short, so the file's own name always shows.
+  const folder = Object.assign(document.createElement("span"), { className: "file-folder", textContent: `\u200E${path.slice(0, path.length - fileName.length)}\u200E` });
+  ui.file.replaceChildren(folder, fileName);
+}
+
+/** @param link null for the document's own path, shown in its folder. */
+async function openPath(link) {
+  try {
+    const opened = await api.openPath(link?.getAttribute("href") ?? null, link?.textContent.trim());
+    if (opened.problems) toast(`Opened, but a config file was not read: ${opened.problems.join("; ")}`, true);
+    else if (opened.alreadyOpen) toast(`${fileNameOf(opened.path)} is already open in its own tab.`);
+    else if (opened.url) window.open(opened.url, "_blank");
+    else toast(OPENED[opened.way](fileNameOf(opened.path)));
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+const fileNameOf = (path) => path.split(/[\\/]/).pop();
+const OPENED = {
+  folder: (name) => `Opened the folder ${name}.`,
+  reveal: (name) => `Showed ${name} in its folder.`,
+  program: (name) => `Opened ${name} in its program.`,
+  default: (name) => `Opened ${name} in its app.`,
+};
 
 function reindex() {
   state.index = new TextIndex(ui.doc);
@@ -970,6 +1003,12 @@ ui.doc.addEventListener("mouseup", (event) => {
 ui.doc.addEventListener("click", (event) => {
   // A drag that selected text is not a stamp: it opens the popup, which pauses stamping.
   const stamps = stamping() && (altOnly(event) || getSelection().isCollapsed);
+  const localLink = event.target.closest("a[data-local]");
+  if (localLink && !altOnly(event) && !stamps) {
+    event.preventDefault();
+    openPath(localLink);
+    return;
+  }
   if (altOnly(event) || stamps) {
     // On a link, Alt+click would download it, and a stamp must not follow it.
     event.preventDefault();
@@ -1098,6 +1137,13 @@ document.addEventListener("keydown", (event) => {
   } else if (!closeThreadView()) dropPick();
 });
 
+ui.file.addEventListener("click", () => openPath(null));
+onPreferenceChange("bar.fullPath", () => showFileName());
+onPreferenceChange("links.paths", (on) => {
+  if (on) linkPaths(ui.doc, state.view.paths);
+  else unlinkPaths(ui.doc);
+  reindex();
+});
 ui.seek.addEventListener("click", () => openPopover({ scope: "general", anchor: null, range: null, labels: ["seek"], text: "" }));
 ui.general.addEventListener("click", () =>
   openPopover({ scope: "general", anchor: null, range: null, labels: defaultLabels("general"), text: "" }),

@@ -36,6 +36,7 @@ public static class ReviewServer
         builder.Services.AddSingleton(new CommentLabels(Path.Combine(clientDirectory, CommentLabels.FileName), CommentLabels.DefaultUserPath));
         builder.Services.AddSingleton(new SendButtons(Path.Combine(clientDirectory, SendButtons.FileName), SendButtons.DefaultUserPath));
         builder.Services.AddSingleton(new Glossary(Glossary.DefaultUserPath));
+        builder.Services.AddSingleton(new Openers(Openers.DefaultUserPath));
         builder.Services.AddSingleton<SkillsRun>();
         var serveFolder = Environment.CurrentDirectory;
         builder.Services.AddSingleton(services => new DelegatedRuns(services.GetRequiredService<CommentLabels>(), services.GetRequiredService<DocumentRegistry>(), serveFolder));
@@ -99,7 +100,7 @@ public static class ReviewServer
         });
 
         api.MapGet("/docs/{docId}", (string docId, DocumentRegistry registry) =>
-            registry.Find(docId) is { } d ? Results.Ok(d.ServeView(instance)) : Results.NotFound());
+            registry.Find(docId) is { } d ? Results.Ok(d.ServeView(instance, serveFolder)) : Results.NotFound());
 
         api.MapGet("/docs/{docId}/labels", (string docId, DocumentRegistry registry, CommentLabels labels) =>
             registry.Find(docId) is { } d ? Results.Ok(labels.For(d.Path, d.SessionLabels)) : Results.NotFound());
@@ -264,6 +265,47 @@ public static class ReviewServer
                 MarkdownRendering.ToHtml(push.Text), threadId, push.Quote));
             document.Threads.RecordReply(threadId ?? $"r{message.Seq}", push.Text.Trim(), push.Quote, message.At);
             return Results.Ok(new { message.Seq, BrowserConnected = browserConnected });
+        });
+
+        // The page opens what it names exactly, with no AI in the path (plan 22); the agent hears of it afterwards.
+        api.MapPost("/docs/{docId}/open-path", (string docId, OpenPathRequest request, DocumentRegistry registry, Openers openers) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            var problems = new List<string>();
+            OpenChoice choice;
+            try
+            {
+                choice = openers.Choose(document.Path, request.Target, problems);
+                if (choice.Way != OpenWays.Review)
+                    openers.Launch(choice);
+            }
+            catch (OpenRefusal refusal)
+            {
+                return Results.BadRequest(new { error = refusal.Message });
+            }
+            catch (System.ComponentModel.Win32Exception startFailure)
+            {
+                return Results.BadRequest(new { error = $"Could not start it: {startFailure.Message}" });
+            }
+            var result = new OpenPathResult(choice.Way, choice.Path, Problems: problems.Count > 0 ? [.. problems] : null);
+            if (choice.Way == OpenWays.Review)
+            {
+                var (review, reopened) = registry.Open(choice.Path);
+                result = result with { DocId = review.DocId, Url = DocUrl(baseUrl, review), AlreadyOpen = reopened && review.BrowserConnected };
+            }
+            var from = request.Target is null ? "top bar" : "link";
+            registry.Raise(document, EventKinds.Opened, e => e with
+            {
+                Opened = new(choice.Path, choice.Way, from, request.LinkText, result.DocId, result.Url),
+                Hint = result switch
+                {
+                    { AlreadyOpen: true } => $"the reviewer went to {result.DocId}, already open: note it, no reply; then re-arm `wait`",
+                    { DocId: { } opened } => $"the reviewer opened {opened} for review from a {from}; a `wait` without a docId covers it: note it, no reply; then re-arm `wait`",
+                    _ => $"the reviewer opened {choice.Path} ({choice.Way}) from the {from}: note it, no reply; then re-arm `wait`",
+                },
+            });
+            return Results.Ok(result);
         });
 
         api.MapGet("/next", async (string? docId, int? timeout, DocumentRegistry registry, HttpContext http) =>

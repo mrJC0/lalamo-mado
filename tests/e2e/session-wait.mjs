@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function cli(args) {
   try {
-    return JSON.parse(execFileSync(exe, args, { env, encoding: "utf8" }).trim().split("\n").pop());
+    return JSON.parse(execFileSync(exe, args, { env, windowsHide: true, encoding: "utf8" }).trim().split("\n").pop());
   } catch (failure) {
     if (failure.stdout) return JSON.parse(failure.stdout.trim().split("\n").pop());
     throw failure;
@@ -36,7 +36,7 @@ async function until(probe, what, timeoutMs = 20000) {
 }
 
 function armWait(docId) {
-  const child = spawn(exe, docId ? ["wait", docId, "--timeout", "30"] : ["wait", "--timeout", "30"], { env });
+  const child = spawn(exe, docId ? ["wait", docId, "--timeout", "30"] : ["wait", "--timeout", "30"], { env, windowsHide: true });
   let out = "";
   child.stdout.on("data", (chunk) => (out += chunk));
   const event = new Promise((resolveEvent) => child.on("exit", () => resolveEvent(JSON.parse(out.trim().split("\n").pop()))));
@@ -62,7 +62,7 @@ async function send(docId, id) {
   return response.json();
 }
 
-const server = spawn(exe, ["serve"], { env, cwd: workDir, stdio: "ignore" });
+const server = spawn(exe, ["serve"], { env, windowsHide: true, cwd: workDir, stdio: "ignore" });
 const waits = [];
 try {
   base = (await until(() => cli(["status"]).url, "the server"));

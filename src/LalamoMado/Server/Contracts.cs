@@ -22,6 +22,7 @@ public static class EventKinds
     public const string Aborted = "aborted";
     public const string Resumed = "resumed";
     public const string Fix = "fix";
+    public const string Opened = "opened";
 }
 
 /// <summary>The reviewer's terminal choice on Submit, and what it asks of the agent.</summary>
@@ -120,7 +121,21 @@ public sealed record AgentEvent(
     string? FixId = null,
     AgentTicks? Agent = null,
     SendButton? Button = null,
-    EffectiveGlossary? Glossary = null);
+    EffectiveGlossary? Glossary = null,
+    OpenedTarget? Opened = null);
+
+/// <summary>What the reviewer opened from the page, told to the agent afterwards so it can follow the work.</summary>
+/// <param name="Way">One of <see cref="OpenWays"/>.</param>
+/// <param name="From"><c>top bar</c>, or <c>link</c> with its text in <paramref name="LinkText"/>.</param>
+/// <param name="DocId">For an <c>.md</c>: the review it opened as.</param>
+public sealed record OpenedTarget(string Path, string Way, string From, string? LinkText = null, string? DocId = null, string? Url = null);
+
+/// <param name="Target">A link as the document writes it; null for the document's own path in the top bar.</param>
+public sealed record OpenPathRequest(string? Target, string? LinkText = null);
+
+/// <param name="AlreadyOpen">An <c>.md</c> already open in a tab: the page says so, as no server can bring a tab forward.</param>
+/// <param name="Problems">Config files that could not be read; the shipped rules applied in their place.</param>
+public sealed record OpenPathResult(string Way, string Path, string? DocId = null, string? Url = null, bool AlreadyOpen = false, string[]? Problems = null);
 
 /// <param name="FixId">Answers a <c>fix</c>: the text goes back to that open comment as a suggestion, as typed, not rendered.</param>
 public sealed record PushRequest(string? Text, string? AnnotationId, string? Quote, string? FixId = null);
@@ -172,7 +187,7 @@ public sealed record OpenResult(string DocId, string Url, string Path, bool Reop
 
 /// <param name="Changes">What changed since the page last loaded this doc; empty on a first open.</param>
 /// <param name="Channel"><c>release</c> or <c>dev</c>: the page marks a dev build so it is never taken for the released one.</param>
-public sealed record DocumentView(string DocId, string Path, string FileName, string Html, string Hash, string Instance, bool Submitted, BlockChange[] Changes, DateTimeOffset SavedAt, string Channel, string? Commit);
+public sealed record DocumentView(string DocId, string Path, string FileName, string Html, string Hash, string Instance, bool Submitted, BlockChange[] Changes, DateTimeOffset SavedAt, string Channel, string? Commit, PathInText[] Paths);
 
 public sealed record DocumentStatus(string DocId, int Round, string Path, string Url, bool BrowserConnected, bool Submitted, int PendingEvents, bool Listening);
 

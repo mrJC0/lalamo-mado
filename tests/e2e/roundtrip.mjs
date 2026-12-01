@@ -1,9 +1,9 @@
 // End-to-end: real edit-md server + headless Chrome (CDP) + the agent-side CLI.
 // usage: node tests/e2e/roundtrip.mjs <edit-md executable> [chrome executable]
 import { spawn, execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import assert from "node:assert/strict";
 
 const exe = resolve(process.argv[2] ?? "src/LalamoMado/bin/Debug/net10.0/edit-md");
@@ -26,7 +26,12 @@ skillFile(join(workDir, ".claude"), "repo-probe", "A skill of this repo.");
 skillFile(join(workDir, ".claude"), "same-name", "The repo's one.");
 const claudeLog = join(workDir, "fake-claude.log");
 writeFileSync(claudeLog, "");
-const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeHome, EDIT_MD_CLAUDE: fakeClaude, FAKE_CLAUDE_LOG: claudeLog, EDIT_MD_USER_BUTTONS: join(workDir, "send_buttons.json"), CLAUDE_CODE_SESSION_ID: "edit-md-e2e-roundtrip", EDIT_MD_HOME: join(workDir, "state"), EDIT_MD_PREFS: join(workDir, "prefs.json"), EDIT_MD_USER_LABELS: join(workDir, "comment_labels.json"), EDIT_MD_LOST_GRACE_SECONDS: "3" };
+const fakeOpen = join(workDir, process.platform === "win32" ? "fake-open.cmd" : "fake-open");
+writeFileSync(fakeOpen, process.platform === "win32" ? `@node "${resolve("tests/e2e/fake-open.mjs")}" %*\r\n` : `#!/bin/sh\nexec node "${resolve("tests/e2e/fake-open.mjs")}" "$@"\n`, { mode: 0o755 });
+const fakeOpenLog = join(workDir, "fake-open.log");
+writeFileSync(fakeOpenLog, "");
+writeFileSync(join(workDir, "openers.json"), JSON.stringify({ folder: { program: fakeOpen, arguments: '"{path}"' }, reveal: { program: fakeOpen, arguments: '/select,"{path}"' } }));
+const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeHome, EDIT_MD_CLAUDE: fakeClaude, FAKE_CLAUDE_LOG: claudeLog, EDIT_MD_USER_BUTTONS: join(workDir, "send_buttons.json"), CLAUDE_CODE_SESSION_ID: "edit-md-e2e-roundtrip", EDIT_MD_HOME: join(workDir, "state"), EDIT_MD_PREFS: join(workDir, "prefs.json"), EDIT_MD_USER_LABELS: join(workDir, "comment_labels.json"), EDIT_MD_USER_OPENERS: join(workDir, "openers.json"), FAKE_OPEN_LOG: fakeOpenLog, EDIT_MD_LOST_GRACE_SECONDS: "3" };
 const md = join(workDir, "demo.md");
 copyFileSync(resolve("samples/demo.md"), md);
 
@@ -35,7 +40,7 @@ const lastJsonLine = (out) => JSON.parse(out.trim().split("\n").pop());
 
 function cli(args, input) {
   try {
-    return lastJsonLine(execFileSync(exe, args, { env, input, encoding: "utf8" }));
+    return lastJsonLine(execFileSync(exe, args, { env, windowsHide: true, input, encoding: "utf8" }));
   } catch (failure) {
     if (failure.stdout) return lastJsonLine(failure.stdout);
     throw failure;
@@ -51,7 +56,7 @@ function lineOf(text) {
 
 function waitForEvent(docId, timeout = 30) {
   return new Promise((resolveEvent, reject) => {
-    const child = spawn(exe, ["wait", docId, "--timeout", String(timeout)], { env });
+    const child = spawn(exe, ["wait", docId, "--timeout", String(timeout)], { env, windowsHide: true });
     let out = "";
     child.stdout.on("data", (chunk) => (out += chunk));
     child.on("exit", () => {
@@ -264,7 +269,7 @@ const check = (name) => {
   console.log(`  ✓ ${name}`);
 };
 
-let server = spawn(exe, ["serve"], { env, cwd: workDir });
+let server = spawn(exe, ["serve"], { env, windowsHide: true, cwd: workDir });
 let browser;
 try {
   const { docId, url, labels } = cli(["open", md, "--no-browser"]);
@@ -999,6 +1004,80 @@ try {
   assert.equal(await chatsPage.eval(`document.querySelector("#chats .chats-menu")`), null, "Esc closes +N ▾");
   await chatsPage.close();
   check("chat strip settings: opening counts as coming back, the agent's own threads; a Last active order; Esc closes +N ▾");
+
+  // Open from the page (plan 22), on a folder of its own: links resolve against the document's folder.
+  const linksDir = join(workDir, "links");
+  mkdirSync(linksDir);
+  writeFileSync(join(linksDir, "notes.md"), "# Notes\n\nA sibling document.\n");
+  writeFileSync(join(linksDir, "setup.ps1"), "Write-Host hi\n");
+  const linksMd = join(linksDir, "links.md");
+  writeFileSync(linksMd, "# Links\n\nSee [the notes](notes.md), run [the setup](setup.ps1), read [what is gone](gone.md), or browse [the web](https://example.com).\n\nWritten plainly: the assets/ folder and setup.ps1:3, but code stays code:\n\n```\nnotes.md\n```\n");
+  mkdirSync(join(linksDir, "assets"));
+  const linksDoc = cli(["open", linksMd, "--no-browser"]);
+  // The server names paths in long form; the temp folder may come as a short 8.3 one.
+  const longLinksDir = realpathSync.native(linksDir);
+  const linksPage = await browser.newPage(linksDoc.url);
+  await linksPage.waitFor(`document.querySelector("#doc h1")?.textContent === "Links"`, "the links document");
+  const clickOn = async (target, selector) => {
+    const { x, y } = await target.eval(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    await target.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+    await target.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
+  };
+  const programRuns = () => readFileSync(fakeOpenLog, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line).join(" "));
+  assert.deepEqual(await linksPage.eval(`[...document.querySelectorAll("#doc a:not(.path-link)")].map((a) => [a.getAttribute("href"), "local" in a.dataset, a.target])`),
+    [["notes.md", true, ""], ["setup.ps1", true, ""], ["gone.md", true, ""], ["https://example.com", false, "_blank"]], "local links go to the server; the web still opens in the browser");
+  event = waitForEvent(linksDoc.docId);
+  await sleep(300);
+  await clickOn(linksPage, 'a[href="notes.md"]');
+  const openedNotes = await event;
+  assert.deepEqual([openedNotes.kind, openedNotes.opened.way, openedNotes.opened.from, openedNotes.opened.linkText, openedNotes.opened.path], ["opened", "review", "link", "the notes", join(longLinksDir, "notes.md")], "the agent hears what was opened, how and from where");
+  const notesTab = async () => (await (await fetch(browser.endpoint("/json/list"))).json()).find((target) => target.url === openedNotes.opened.url);
+  for (let tries = 0; tries < 50 && !(await notesTab()); tries++) await sleep(100);
+  assert.ok(await notesTab(), "an .md opens as a review, in a new tab");
+  for (let tries = 0; tries < 50 && !cli(["status"]).docs.find((doc) => doc.docId === openedNotes.opened.docId)?.browserConnected; tries++) await sleep(100);
+  event = waitForEvent(linksDoc.docId);
+  await sleep(300);
+  await clickOn(linksPage, 'a[href="notes.md"]');
+  assert.equal((await event).opened.docId, openedNotes.opened.docId);
+  await linksPage.waitFor(`document.querySelector("#banner").textContent.includes("already open")`, "an .md open in a tab is not opened twice");
+  event = waitForEvent(linksDoc.docId);
+  await sleep(300);
+  await clickOn(linksPage, "#file");
+  const revealed = await event;
+  assert.deepEqual([revealed.opened.way, revealed.opened.from, revealed.opened.path], ["reveal", "top bar", join(longLinksDir, "links.md")], "the file name shows the document in its folder");
+  for (let tries = 0; tries < 50 && programRuns().length < 1; tries++) await sleep(100);
+  assert.equal(programRuns().at(-1), `/select,${join(longLinksDir, "links.md")}`, "through the configured program, the path filled into its arguments");
+  event = waitForEvent(linksDoc.docId);
+  await sleep(300);
+  await clickOn(linksPage, 'a[href="setup.ps1"]');
+  assert.equal((await event).opened.way, "reveal", "a script is shown in its folder, never run");
+  for (let tries = 0; tries < 50 && programRuns().length < 2; tries++) await sleep(100);
+  assert.equal(programRuns().at(-1), `/select,${join(longLinksDir, "setup.ps1")}`);
+  await clickOn(linksPage, 'a[href="gone.md"]');
+  await linksPage.waitFor(`document.querySelector("#banner").textContent.includes("Nothing on disk")`, "a link to nothing says so");
+  assert.equal((await waitForEvent(linksDoc.docId, 2)).kind, "timeout", "and the agent hears nothing of it");
+  assert.equal(programRuns().length, 2);
+  const pathLinks = () => linksPage.eval(`[...document.querySelectorAll("#doc a.path-link")].map((a) => a.textContent)`);
+  assert.deepEqual(await pathLinks(), ["assets/", "setup.ps1:3"], "a path written plainly that names something on disk is a link; code is left alone");
+  event = waitForEvent(linksDoc.docId);
+  await sleep(300);
+  await clickOn(linksPage, "#doc a.path-link");
+  const openedAssets = await event;
+  assert.deepEqual([openedAssets.opened.way, openedAssets.opened.path, openedAssets.opened.linkText], ["folder", join(longLinksDir, "assets"), "assets/"], "it opens as a written link does");
+  for (let tries = 0; tries < 50 && programRuns().length < 3; tries++) await sleep(100);
+  assert.equal(programRuns().at(-1), join(longLinksDir, "assets"));
+  cli(["settings", linksDoc.docId, "--set", "links.paths=false", "--scope", "document"]);
+  await linksPage.waitFor(`!document.querySelector("#doc a.path-link") && document.querySelector("#doc").textContent.includes("the assets/ folder and setup.ps1:3")`, "off, the paths are plain text again");
+  cli(["settings", linksDoc.docId, "--unset", "links.paths", "--scope", "document"]);
+  await linksPage.waitFor(`document.querySelectorAll("#doc a.path-link").length === 2`, "and back on, links again");
+  cli(["settings", linksDoc.docId, "--set", "bar.fullPath=true", "--scope", "document"]);
+  await linksPage.waitFor(`document.querySelector("#file .file-folder")`, "the full path in the bar");
+  assert.deepEqual(await linksPage.eval(`(() => { const folder = document.querySelector("#file .file-folder"); return [folder.textContent.replaceAll("\\u200E", ""), document.querySelector("#file").lastChild.textContent, getComputedStyle(folder).fontSize]; })()`),
+    [longLinksDir + sep, "links.md", "11px"], "its folders in small type before the file's name");
+  cli(["settings", linksDoc.docId, "--unset", "bar.fullPath", "--scope", "document"]);
+  await fetch(browser.endpoint(`/json/close/${(await notesTab()).id}`));
+  await linksPage.close();
+  check("open from the page: a local link opens an .md as a review tab, or says it is open; a script shows in its folder, a missing file says so; the file name shows it in its folder; the agent hears each open; a path written plainly opens too, ⚙ turns that off; the full path in small type");
 
   const dictate = (...guesses) => `(async () => {
     __fakeMic();
@@ -2155,7 +2234,7 @@ try {
   cli(["stop"]);
   await new Promise((stopped) => (server.exitCode !== null ? stopped() : server.once("exit", stopped)));
   writeFileSync(md, readFileSync(md, "utf8").replace("(rev 2)", "(rev 3)"));
-  server = spawn(exe, ["serve"], { env, cwd: workDir });
+  server = spawn(exe, ["serve"], { env, windowsHide: true, cwd: workDir });
   const afterRestart = cli(["open", md, "--no-browser"]);
   assert.equal(afterRestart.changes, 1);
   assert.equal(new URL(afterRestart.url).origin, new URL(base).origin, "the session keeps its port, so the page keeps its origin");

@@ -45,6 +45,14 @@ export async function rememberMishearing(heard, meant, layer) {
   return answer;
 }
 
+/** @param target a link as the document writes it; null for the document itself. */
+export async function openPath(target, linkText) {
+  const response = await fetch(`/api/docs/${docId}/open-path`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ target, linkText }) });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error ?? `The server did not open it (${response.status}).`);
+  return answer;
+}
+
 export const cancelRun = (threadId) => fetch(`/api/docs/${docId}/runs/${encodeURIComponent(threadId)}/cancel`, { method: "POST" });
 
 export const reloadDocument = () => fetch(`/api/docs/${docId}/reload`, { method: "POST" });

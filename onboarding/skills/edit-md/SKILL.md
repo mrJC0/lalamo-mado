@@ -70,6 +70,7 @@ The last column says whether this event leaves its own document open:
 | `aborted`, `reason: "closed"` | closed the tab unsubmitted | nothing is approved; ask in chat how to proceed | no |
 | `aborted`, `reason: "lost"` | page went silent (sleep, crash) | nothing yet; `resumed` follows if it returns | yes |
 | `resumed` | the lost page is back | continue the review | yes |
+| `opened` | opened a link or the file's own path from the page; the server already opened it, no AI in the path | note it, no reply; `opened` says what, how and from where, and an `.md` came as a new review (`opened.docId`) that your `wait` without a docId already covers | yes |
 | `server-stopped` | — | `serve` in the background again, then `open` | after `open` |
 
 After `submit` the page is closed and `push` is refused, so answer in chat.

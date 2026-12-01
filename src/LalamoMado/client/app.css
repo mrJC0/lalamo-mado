@@ -76,7 +76,13 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 
 #bar .divider { align-self: stretch; width: 1px; margin: 8px 8px; background: var(--border); }
 #bar button { flex-shrink: 0; white-space: nowrap; }
-#file { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#file { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+#file:hover { text-decoration: underline; }
+#file:has(.file-folder) { display: flex; align-items: baseline; }
+/* Right to left, so a short bar cuts the folders from the start and keeps the nearest ones; the marks around the text keep the path itself left to right. */
+#file .file-folder { flex: 0 1 auto; min-width: 0; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; direction: rtl; font-size: 11px; font-weight: 400; color: var(--muted); }
+#doc a.path-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+#doc a.path-link:hover { text-decoration-style: solid; }
 /* The chat strip: chips of one width in whole slots, so a shown chip never moves. A narrow bar keeps room for +N ▾. */
 #bar-middle { --chip-width: 150px; --chips-more-width: 52px; --chips-rule-width: 1px; position: relative; flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; align-items: center; }
 #bar-middle:has(.has-chats) { min-width: var(--chips-more-width); }

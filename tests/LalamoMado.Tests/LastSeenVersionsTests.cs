@@ -18,7 +18,7 @@ public sealed class LastSeenVersionsTests : IDisposable
         File.WriteAllText(plan, "# Plan\n\nThe export runs nightly.\n");
         var earlier = new ReviewDocument("d1", plan, new LastSeenVersions(StoreFolder));
         earlier.Load();
-        earlier.ServeView("first");
+        earlier.ServeView("first", null);
 
         File.WriteAllText(plan, "# Plan\n\nThe export runs hourly.\n");
         var later = new ReviewDocument("d1", plan, new LastSeenVersions(StoreFolder));

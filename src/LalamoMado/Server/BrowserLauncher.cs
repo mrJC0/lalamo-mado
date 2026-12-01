@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace LalamoMado.Server;
 
 public sealed record BrowserLaunch(string Browser, bool NewWindow);
@@ -52,7 +50,7 @@ public static class BrowserLauncher
     {
         if (FindChromium() is not (string name, string executable))
         {
-            OpenWithSystemDefault(url);
+            Detached.OpenWithSystemDefault(url);
             return new(DefaultBrowser, false);
         }
         List<string> arguments = [$"--user-data-dir={ProfileDirectory}", "--no-first-run", "--no-default-browser-check", .. ExtraArguments()];
@@ -64,7 +62,7 @@ public static class BrowserLauncher
         }
         arguments.Add(url);
         MicrophoneGrant.AllowIn(ProfileDirectory, url);
-        StartDetached(executable, arguments);
+        Detached.Start(executable, arguments);
         return new(name, newWindow);
     }
 
@@ -114,45 +112,6 @@ public static class BrowserLauncher
         }
     }
 
-    /// <summary>
-    /// The browser must not inherit the server's stdout: that handle is the agent's background-task output,
-    /// and an inherited copy would outlive the server. ShellExecute on Windows and redirected stdio elsewhere avoid it.
-    /// </summary>
-    static void StartDetached(string executable, List<string> arguments)
-    {
-        ProcessStartInfo start;
-        if (OperatingSystem.IsWindows())
-        {
-            start = new ProcessStartInfo(executable, string.Join(' ', arguments.Select(QuoteForWindows))) { UseShellExecute = true };
-        }
-        else
-        {
-            start = new ProcessStartInfo(executable)
-            {
-                UseShellExecute = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            arguments.ForEach(start.ArgumentList.Add);
-        }
-        using var process = Process.Start(start);
-        if (process is not null && !OperatingSystem.IsWindows())
-        {
-            process.StandardInput.Close();
-            process.StandardOutput.Close();
-            process.StandardError.Close();
-        }
-    }
-
-    static void OpenWithSystemDefault(string url)
-    {
-        if (OperatingSystem.IsWindows())
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
-        else
-            StartDetached(OperatingSystem.IsMacOS() ? "open" : "xdg-open", [url]);
-    }
-
     static IEnumerable<string> ExtraArguments() =>
         (Environment.GetEnvironmentVariable("EDIT_MD_BROWSER_ARGS") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
@@ -160,9 +119,6 @@ public static class BrowserLauncher
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
             .Select(directory => Path.Combine(directory, command))
             .FirstOrDefault(File.Exists);
-
-    static string QuoteForWindows(string argument) =>
-        argument.Any(char.IsWhiteSpace) ? $"\"{argument}\"" : argument;
 
     static string Env(string name) => Environment.GetEnvironmentVariable(name) ?? "";
 }

@@ -63,6 +63,7 @@ The server alone can get it wrong, so a plain pick never goes to it (review 2026
 When the passage — the quote, or the block's text for a block pick — holds a link or path-like token that resolves to exactly one existing file, each open chip in the popup gains a small ⚡ part, its hover naming the target: `⚡ src/LalamoMado/Server/RunPlan.cs:20`.
 A click on ⚡ opens that target in the chip's program at once; the AI is not asked and the session is not woken.
 A token resolves relative to the document's folder, the git root or the session folder; a bare file name (`RunPlan.cs`) counts when exactly one file `git ls-files` lists has it.
+Plan 22 built this finder, `Server/PathsInText.cs`, for paths written plainly; ⚡ runs it over the passage.
 A line comes from `:42`, `#L42`, `#L42-L51` or a link's anchor.
 Stamps have no ⚡: they go to the AI.
 

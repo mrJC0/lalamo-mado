@@ -127,14 +127,15 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
         Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Marks, DateTimeOffset.Now, Set: marks.Name, Marks: marks.Placed));
 
     /// <summary>The page loads the current version, so that is what the next <see cref="Load"/> diffs against — in any round, and in a later session.</summary>
-    public DocumentView ServeView(string instance)
+    public DocumentView ServeView(string instance, string? serveFolder)
     {
         if (lastSeenSource != source)
         {
             lastSeenSource = source;
             lastSeen.Write(Path, source);
         }
-        return new DocumentView(DocId, Path, System.IO.Path.GetFileName(Path), Html, Hash, instance, Submitted, Changes, SavedAt, BuildChannel.Current.Name, BuildChannel.Commit);
+        return new DocumentView(DocId, Path, System.IO.Path.GetFileName(Path), Html, Hash, instance, Submitted, Changes, SavedAt, BuildChannel.Current.Name, BuildChannel.Commit,
+            PathsInText.Find(source, Path, serveFolder));
     }
 
     public bool FileChangedOnDisk()
