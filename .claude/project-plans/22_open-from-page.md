@@ -28,7 +28,7 @@ Split out of plan 21 (parked), whose first round asked for the path in the top b
 
 ## What the AI gets
 - An `opened` event, a notice with no reply expected: the path, the new `docId` and url for an `.md`, where it was opened from (`fromDocId` and the link text, or *top bar*), and that the reviewer did it.
-- With plan 20's session `wait`, a new tab's events reach the agent without it arming anything.
+- With the session `wait` (plan 20, landed), a new tab's events reach the agent without it arming anything.
 - The page never waits on the agent: the open happens first, the notice queues.
 
 ## Safety
