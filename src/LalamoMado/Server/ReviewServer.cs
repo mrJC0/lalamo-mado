@@ -253,16 +253,17 @@ public static class ReviewServer
                 return Results.Conflict(new { error = $"Review {docId} is submitted and its page closed; answer in chat, or `edit-md open` the path again for a new round." });
             if (string.IsNullOrWhiteSpace(push.Text))
                 return Results.BadRequest(new { error = "Reply text is empty." });
+            var browserConnected = document.BrowserConnected;
             if (push.FixId is { } fixId)
             {
                 var suggestion = document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Fix, DateTimeOffset.Now, Text: push.Text.Trim(), FixId: fixId));
-                return Results.Ok(new { suggestion.Seq, document.BrowserConnected });
+                return Results.Ok(new { suggestion.Seq, BrowserConnected = browserConnected });
             }
             var threadId = push.AnnotationId is { } answered ? document.Threads.RootOf(answered) : null;
             var message = document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Reply, DateTimeOffset.Now,
                 MarkdownRendering.ToHtml(push.Text), threadId, push.Quote));
             document.Threads.RecordReply(threadId ?? $"r{message.Seq}", push.Text.Trim(), push.Quote, message.At);
-            return Results.Ok(new { message.Seq, document.BrowserConnected });
+            return Results.Ok(new { message.Seq, BrowserConnected = browserConnected });
         });
 
         api.MapGet("/next", async (string? docId, int? timeout, DocumentRegistry registry, HttpContext http) =>
