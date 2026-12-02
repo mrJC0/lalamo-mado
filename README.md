@@ -55,15 +55,15 @@ Dictation into a prompt box ends up as text in the prompt.
 Nothing tells the agent which words you spoke and which you typed, so a misheard word reads like an instruction, and you cannot teach the recognizer your own terms.
 
 The review page silently tags every character of a comment as spoken or typed.
-Say *the secret results should stay in the pain*, type *seek* over *secret*, then type *see XTbl* at the end, and the agent receives:
+Say *the secret results should stay in the pain*, type *seek* over *secret*, then type *and in the JSON* at the end, and the agent receives:
 
 ```json
-{"text": "the seek results should stay in the pain see XTbl",
+{"text": "the seek results should stay in the pain and in the JSON",
  "dictated": true,
  "spoken": ["the", "results should stay in the pain"]}
 ```
 
-The typed words, *seek* and *XTbl*, it takes exactly as written and never "fixes".
+The typed words, *seek* and *JSON*, it takes exactly as written and never "fixes".
 The spoken ones it reads against the document: *pain*, in a note about a layout, is most likely *pane*.
 
 On top of that tagging:
@@ -72,10 +72,10 @@ On top of that tagging:
   In Czech dictation the English *seek* can come through as *jí*, with *zík* among the alternatives: enough for the agent to see what you meant.
 - **✨ Fix before you send.** One click has the agent correct the misheard words in your comment against the document.
   Its suggestion appears under the comment box and never overwrites it; *Use* takes it.
-- **A glossary that learns.** Type over a misheard term and the page offers *Remember "ex table" → XTbl*, for this repo or just for you.
+- **A glossary that learns.** Type over a misheard term and the page offers *Remember "Jason" → JSON*, for this repo or just for you.
   From then on it is corrected as you speak, even while the words are still being recognized.
 - **Local Whisper that knows your words.** The optional on-PC model takes the glossary as its prompt.
-  In the end-to-end test, a Czech voice saying the made-up term *XTbl* comes out as "Rex Table" from plain Whisper, and as `XTbl` with the glossary.
+  In the end-to-end test, a Czech voice saying *JSON* comes out as "Jaxen" from plain Whisper, and as `JSON` with the glossary.
 - **Two ears on one take.** Keep Local beside Chrome (a ⚙ switch), and ✨ Fix also sends Whisper's transcript of the same speech; the agent reconciles the two word by word.
 
 ## Make it yours

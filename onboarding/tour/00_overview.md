@@ -94,7 +94,7 @@ Scratch both: ~~children~~ ~~petroleum~~ **AI-powered developer attention** is.
 - The microphone is the page's own: with a comment or reply box open, **Ctrl+D** starts and stops it; it follows you from one box to the next, and you pick Czech or English.
 - Run it on your own PC if you like: the optional local Whisper model transcribes there, and nothing leaves it.
 - Teach it your words: a glossary of your terms and their known mishearings, which corrects as you speak and which Whisper also takes as its prompt.
-  In the end-to-end test, a Czech voice saying the made-up term *XTbl* comes out as "Rex Table" from plain Whisper, and as `XTbl` with the glossary.
+  In the end-to-end test, a Czech voice saying *JSON* comes out as "Jaxen" from plain Whisper, and as `JSON` with the glossary.
 - Dictated words are tagged as spoken, so the agent reads a misheard word as misheard; what you typed, it takes exactly as written.
 - **✨ Fix** has the agent correct the misheard words against the document before you send.
 - Dictation built into your system or editor, Claude Code's own included, in the terminal and in its VS Code extension, knows neither your document nor your terms: it takes no glossary of yours.

@@ -98,7 +98,7 @@ What real use asks of it (2026-11-11): Local hears the terms and spells them by 
 **Gates:**
 - `GlossaryTests`: layering, `replace`, multi-word keys, word edges, the prompt's cut.
 - `roundtrip.mjs`: the fake recognizer says "the ex table works" → `the XTbl works`, sent with `maybe` `{"XTbl": ["ex table"]}`; a `fix` event and a `send` with a dictated annotation carry the glossary, a `send` with typed text only does not.
-- `local-dictation.mjs`: a synthesized Czech take with *XTbl* comes out wrong without the glossary and right with it — the step's gate.
+- `local-dictation.mjs`: a synthesized Czech take with *JSON* comes out wrong without the glossary and right with it — the step's gate.
 
 ## Decided in review (2026-11-16)
 All five recommendations stand; the third grew by one event.

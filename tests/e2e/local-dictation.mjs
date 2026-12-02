@@ -1,6 +1,6 @@
 // Local dictation end to end: the real server with Whisper, and headless Chrome whose microphone plays a synthesized take.
 // Then ✨ Fix with Local's transcript (plan 09 step 5): Chrome dictates while the page keeps the same take for Local.
-// Then plan 09's glossary gate: a Czech take with XTbl, transcribed for a repo without a glossary and for one with it.
+// Then plan 09's glossary gate: a Czech take with JSON, transcribed for a repo without a glossary and for one with it.
 // It needs the opt-in install (models, and NVIDIA's DLLs for the GPU), so it stays out of roundtrip.mjs; without models it says so and passes.
 // usage: node tests/e2e/local-dictation.mjs <edit-md executable> [whisper home] [chrome executable]
 import { spawn, execFileSync } from "node:child_process";
@@ -13,8 +13,8 @@ const exe = resolve(process.argv[2] ?? "src/LalamoMado/bin/Debug/net10.0/edit-md
 const whisperHome = process.argv[3] ?? join(homedir(), ".claude", "bin", "edit-md", "whisper");
 const chrome = process.argv[4] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const SAID = "The seek results show every mark in the chapter.";
-// How a Czech speaker says XTbl; Whisper alone writes "Rex Table".
-const SAID_IN_CZECH = "Data čteme přes eks tejbl a výsledky ukládáme do tabulky.";
+// How a Czech speaker says JSON; Whisper alone writes "Jaxen".
+const SAID_IN_CZECH = "Výsledek vracíme jako džejsn a ukládáme ho do tabulky.";
 
 if (!existsSync(join(whisperHome, "models"))) {
   console.log(`no Whisper models in ${whisperHome}: nothing to test`);
@@ -90,7 +90,7 @@ const take = join(workDir, "take.wav");
 synthesize(take);
 const czechTake = join(workDir, "czech.wav");
 synthesize(czechTake, { voice: "Microsoft Jakub", culture: "cs-CZ", text: SAID_IN_CZECH, rate: 16000, pauses: false });
-const glossedNote = noteInRepo("glossed", { terms: ["XTbl", "seek", "mark"], mishearings: { "every mark": "each mark" } });
+const glossedNote = noteInRepo("glossed", { terms: ["JSON", "seek", "mark"], mishearings: { "every mark": "each mark" } });
 const plainNote = noteInRepo("plain");
 const server = spawn(exe, ["serve"], { env, cwd: workDir });
 const port = 9800 + Math.floor(Math.random() * 100);
@@ -190,8 +190,8 @@ try {
   const withoutGlossary = await transcribeCzech(plainNote);
   const withGlossary = await transcribeCzech(glossedNote);
   console.log(`  without the glossary: ${withoutGlossary}\n  with it:              ${withGlossary}`);
-  assert.doesNotMatch(withoutGlossary, /XTbl/, "without the glossary Whisper spells the term by sound");
-  assert.match(withGlossary, /XTbl/, "with the repo's glossary as its prompt Whisper writes the term as the reviewer does");
+  assert.doesNotMatch(withoutGlossary, /JSON/, "without the glossary Whisper spells the term by sound");
+  assert.match(withGlossary, /JSON/, "with the repo's glossary as its prompt Whisper writes the term as the reviewer does");
   console.log("\nlocal dictation works end to end");
 } catch (error) {
   console.error(error.message);
