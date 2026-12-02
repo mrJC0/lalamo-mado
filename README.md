@@ -15,6 +15,10 @@ The tool itself is called `edit-md`: that is what you install, and `/edit-md` is
 **New to it?** [Install](#install), then type `/edit-md tour` in Claude Code.
 The tour is in the tool itself: a few minutes of overview in the review window, then hands-on pages if you want them.
 
+https://github.com/user-attachments/assets/40a96a1b-f8f3-4b08-a718-2f76fad10ffd
+
+*Under two minutes, start to finish: ask while you read, point at a block, dictate, stamp, apply and review, Seek, open files by a fixed rule, drive an agent from a page, and make the page your own.*
+
 ## Why
 
 Your attention is the scarce part of working with an agent, and the usual surfaces spend it.
