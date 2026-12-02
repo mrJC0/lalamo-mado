@@ -12,6 +12,9 @@ It answers in the page while you keep reading, applies your notes, and re-opens 
 
 The tool itself is called `edit-md`: that is what you install, and `/edit-md` is what you type in Claude Code.
 
+**New to it?** [Install](#install), then type `/edit-md tour` in Claude Code.
+The tour is in the tool itself: a few minutes of overview in the review window, then hands-on pages if you want them.
+
 ## Why
 
 Your attention is the scarce part of working with an agent, and the usual surfaces spend it.
