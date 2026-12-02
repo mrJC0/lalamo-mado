@@ -48,10 +48,10 @@ The help is not a manual but a real `.md` under review, so every capability is s
 
 ## Tasks
 - [x] Pages and guide written (2026-11-23).
-- [ ] Run the tour through, page by page, and fix what does not match the page.
-- [ ] `/edit-md tour`: `install.ps1` copies `onboarding/tour/` into the tool home; the edit-md skill sends `tour` to the guide.
-- [ ] README's *Use* and the onboarding smoke test point at the tour.
-- [ ] Pages for plans 15 and 16 when they land.
+- [ ] Run the tour through, page by page, and fix what does not match the page (deferred 2026-12-01, see 01's *Next*).
+- [x] `/edit-md tour` (2026-12-02): `scripts/publish.ps1` copies `onboarding/tour/` into the tool home, without `img/draw.mjs`, so the release and the dev build both carry it; the edit-md skill sends `tour` to the guide. The guide now leaves `wait` to the skill: one for the session (plan 20).
+- [x] README's *Use* and the onboarding smoke test point at the tour (2026-12-02).
+- [ ] Pages for plans 15, 16 and 22, which have landed: chat shortcuts, open from the page, 📂 Find & open.
 - [ ] Help overlay: where the help button sits; how pointers anchor to elements; dismiss and remember.
 - [ ] Localization: a string table for the page (EN default, CZ); how the language is chosen.
 

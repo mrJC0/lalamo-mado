@@ -149,7 +149,7 @@ It builds a self-contained binary and installs two things, nothing else (no rule
 | where | what |
 |---|---|
 | `~/.claude/skills/edit-md/SKILL.md` | the skill, text only |
-| `~/.claude/bin/edit-md/` | the binary and the browser page (~55 MB) |
+| `~/.claude/bin/edit-md/` | the binary, the browser page and the tour (~55 MB) |
 
 The binary stays out of `skills/` because many people keep `~/.claude` in git.
 For local dictation, run `pwsh onboarding/install-whisper.ps1` as well.
@@ -163,7 +163,15 @@ In Claude Code:
 /edit-md path/to/file.md
 ```
 
-Try it on `samples/demo.md`.
+New to it? Start with the tour:
+
+```
+/edit-md tour
+```
+
+It opens an overview, a few minutes of reading, and then, if you want them, hands-on pages, one per group of features, each with a practice text, on copies that touch none of your files.
+
+Or try it on `samples/demo.md`.
 Select a sentence, write a comment, press *Send now*, and the agent's answer appears under it.
 
 Default keys (⚙ lists them all):
@@ -204,7 +212,7 @@ When a change is ready, install that commit as the release with `pwsh onboarding
 |---|---|
 | `src/LalamoMado/` | the server and the CLI |
 | `src/LalamoMado/client/` | the review page, no build step |
-| `onboarding/` | the installers and the skill |
+| `onboarding/` | the installers, the skill and the tour |
 | `.claude/project-plans/` | the design record, one plan per feature |
 | `samples/demo.md` | a document to try it on |
 

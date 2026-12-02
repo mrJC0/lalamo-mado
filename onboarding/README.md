@@ -7,7 +7,7 @@ Follow it top to bottom; every step is checkable.
 | where | what | size |
 |---|---|---|
 | `~/.claude/skills/edit-md/SKILL.md` | the personal skill — text only | ~6 KB |
-| `~/.claude/bin/edit-md/` | the self-contained `edit-md` binary + `client/` (the browser page, incl. vendored mermaid) + `profiles/` (one dedicated browser profile per session, created on use, pruned after 14 idle days) + `prefs.json` (the page's settings) and `last-seen/` (the version of each document the reviewer last saw, for the diff; dropped after 30 days unseen), both kept across reinstalls + `runtimes/` (Whisper's native libraries, used only after the optional local dictation below; nearly all of it the CUDA one) | ~55 MB + ~560 MB + profile |
+| `~/.claude/bin/edit-md/` | the self-contained `edit-md` binary + `client/` (the browser page, incl. vendored mermaid) + `tour/` (the hands-on tour's pages and the agent's guide, for `/edit-md tour`) + `profiles/` (one dedicated browser profile per session, created on use, pruned after 14 idle days) + `prefs.json` (the page's settings) and `last-seen/` (the version of each document the reviewer last saw, for the diff; dropped after 30 days unseen), both kept across reinstalls + `runtimes/` (Whisper's native libraries, used only after the optional local dictation below; nearly all of it the CUDA one) | ~55 MB + ~560 MB + profile |
 
 `~/.claude` is `%USERPROFILE%\.claude` on Windows, or `$CLAUDE_CONFIG_DIR` if set.
 
@@ -68,7 +68,8 @@ Build-time configuration stays deliberately nil: the page is tailored at run tim
 - A personal skill wins over a project-level skill of the same name.
 
 ## Smoke test
-Ask the user to run `/edit-md samples/demo.md` from this repo (or any `.md`): the page opens in the browser, a selected sentence + **Send now** wakes the agent, and the reply appears under the annotation.
+Ask the user to run `/edit-md tour`: the overview opens in the browser, a few minutes of reading with the hands-on tour after it, and an Alt+click on a *try it hands-on* box + **Send now** wakes the agent, which opens that page.
+For a quicker check, `/edit-md samples/demo.md` from this repo (or any `.md`): a selected sentence + **Send now** wakes the agent, and the reply appears under the annotation.
 
 ## Update and uninstall
 - Update: `git pull`, then `pwsh onboarding/install.ps1` again.

@@ -4,18 +4,17 @@ The tour teaches edit-md by using it: each page is a review of its own, run with
 Follow the skill as always; this guide adds only what the tour needs.
 
 ## Start
-1. Copy the tour's `0*.md` pages and its `img/` folder into a new, empty folder of their own, such as `edit-md-tour-<yyyyMMdd-HHmm>` in the scratchpad or the temp folder.
+1. Copy the `0*.md` pages beside this guide and their `img/` folder into a new, empty folder of their own, such as `edit-md-tour-<yyyyMMdd-HHmm>` in the scratchpad or the temp folder.
    Never open the originals: round 2 of page 3 edits its page.
    The pages show `img/` beside them; `img/draw.mjs` is not needed there.
-2. Bring the server up as the skill says, `open` `00_overview.md` from the copy, and arm its `wait`.
+2. Bring the server up, `open` `00_overview.md` from the copy, and arm the `wait`, all as the skill says.
 3. Tell the user in one line that the overview is open: a few minutes of reading, and the hands-on tour after it if they want it.
 
 ## Opening pages
 - A `send` on the overview's *whole tour* box, or a request in the chat: `open` `00_tour.md`, the page picker.
 - A `send` on one of the overview's *try it hands-on* boxes, on a row of the picker's table, or a request in the chat, names a page: `open` it from the copy, and it becomes a tab.
-  Arm a `wait` for its docId, and answer the send in one line: *Opened page 3.*
+  The session's one `wait` covers it too; answer the send in one line: *Opened page 3.*
 - Several at once: open them in order.
-- Keep exactly one `wait` armed per open page.
 
 ## Page by page
 Answer every question short and for real, from the page's practice text.
@@ -26,7 +25,7 @@ A `silent` group: edit nothing, and post one line without `--to` saying what arr
 For stamps, count them by label and name the blocks by their first words: *3 👍 (Book the large room…, Send the agenda…, Order lunch…), 1 👎 (Record the call…).*
 
 **3 · Rounds and changes.**
-`apply-review`: apply the notes to the copy, then `open` it again for round 2, and arm its `wait`.
+`apply-review`: apply the notes to the copy, then `open` it again for round 2.
 `apply-silent`: apply them, and summarize in the chat.
 
 **4 · Marks and Seek.**

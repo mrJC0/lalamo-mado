@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Self-contained single-file edit-md for one RID, client beside it. onboarding/install.ps1 points -Out at the user's ~/.claude/bin/edit-md,
+# Self-contained single-file edit-md for one RID, client and tour beside it. onboarding/install.ps1 points -Out at the user's ~/.claude/bin/edit-md,
 # scripts/deploy-dev.ps1 at ~/.claude/bin/edit-md-dev with -Channel dev (plan 19).
 param(
     [string]$Rid = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier,
@@ -39,5 +39,11 @@ dotnet publish $project -c Release -r $Rid --self-contained `
     -p:EditMdCommit=$commit `
     -o $Out
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# The tour (plan 05) beside the binary, for `/edit-md tour`; draw.mjs only redraws the pictures.
+$tour = Join-Path $Out 'tour'
+if (Test-Path $tour) { Remove-Item $tour -Recurse -Force }
+Copy-Item (Join-Path $repo 'onboarding' 'tour') $tour -Recurse
+Remove-Item (Join-Path $tour 'img' 'draw.mjs')
 
 Write-Host "edit-md ($Rid, $Channel, $($commit ? $commit : 'no commit')) published to $(Resolve-Path $Out)"

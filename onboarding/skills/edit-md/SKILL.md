@@ -1,7 +1,7 @@
 ---
 name: edit-md
-description: Review a Markdown file in the browser editor with the agent in the loop — annotate, send notes mid-read, get answers in place, finish with Approve, Apply and review, or Apply silently. Use when the user runs /edit-md [path].
-argument-hint: "[path of a .md]"
+description: Review a Markdown file in the browser editor with the agent in the loop — annotate, send notes mid-read, get answers in place, finish with Approve, Apply and review, or Apply silently. Use when the user runs /edit-md [path], or /edit-md tour to learn it hands-on.
+argument-hint: "[path of a .md | tour]"
 disable-model-invocation: true
 ---
 
@@ -18,6 +18,7 @@ Each subcommand prints one JSON line on stdout — trust that line, not the exit
 Missing binary → run `pwsh onboarding/install.ps1` in the lalamo-mado repo (https://github.com/mrJC0/lalamo-mado).
 
 ## 1. Get the document onto disk
+- `$ARGUMENTS` is `tour` → the hands-on tour: read `$HOME/.claude/bin/edit-md/tour/GUIDE.md` and follow it alongside this skill; it copies and opens its own pages.
 - `$ARGUMENTS` names a file → use it.
 - No argument → the .md the conversation is about; ask if that is ambiguous.
 - Content that exists only in the chat → write it to a `.md` first (where the user wants it, else a sensible repo path, or the scratchpad for throwaway text) and say where.
