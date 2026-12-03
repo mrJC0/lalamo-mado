@@ -30,6 +30,8 @@ Here the file stays on disk.
 The page shows it rendered, and you point at the exact spot you mean.
 The agent receives `{label, text, quote, lines}`, reads only the lines it needs, and answers next to what you marked.
 
+The long case, part by part: [Today in VS Code or the Claude Code app](https://mrjc0.github.io/lalamo-mado/today-in-vs-code.html) sets what the default offers beside what it makes people do, and what edit-md does instead.
+
 ## What it does
 
 - **Annotate in place.** Select text and a comment popup opens on it; Alt+click picks a whole block, a table row being the smallest.
@@ -220,6 +222,7 @@ When a change is ready, install that commit as the release with `pwsh onboarding
 | `src/LalamoMado/` | the server and the CLI |
 | `src/LalamoMado/client/` | the review page, no build step |
 | `onboarding/` | the installers, the skill and the tour |
+| `docs/` | the motivation, argued part by part against today's way: Markdown sources, rendered to the HTML pages beside them by `dotnet run scripts/render-docs.cs` |
 | `.claude/project-plans/` | the design record, one plan per feature |
 | `samples/demo.md` | a document to try it on |
 

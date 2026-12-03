@@ -1,0 +1,1283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today in VS Code or the Claude Code app</title>
+<style>
+  :root {
+    --text: #1f2328; --muted: #59636e; --background: #ffffff; --surface: #f6f8fa; --rule: #d1d9e0; --accent: #0969da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --text: #e6edf3; --muted: #9198a1; --background: #0d1117; --surface: #151b23; --rule: #3d444d; --accent: #4493f8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--background); color: var(--text);
+    font: 16px/1.6 -apple-system, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 72rem; margin: 0 auto; padding: 2rem 16px 4rem; }
+  h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 1rem; }
+  h2 { font-size: 1.5rem; margin: 2.5rem 0 0.75rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--rule); }
+  h3 { font-size: 1.2rem; margin: 2rem 0 0.5rem; }
+  a { color: var(--accent); }
+  code { font: 0.875em ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--surface); padding: 0.1em 0.35em; border-radius: 4px; }
+  blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(--rule); color: var(--muted); }
+  table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1rem 0; font-size: 0.9375rem; }
+  th, td { border: 1px solid var(--rule); padding: 0.4rem 0.6rem; vertical-align: top; text-align: left; }
+  th { background: var(--surface); }
+  td em, td strong { font-style: normal; }
+  .footnotes { margin-top: 3rem; font-size: 0.9375rem; color: var(--muted); }
+  .source { margin-top: 3rem; font-size: 0.875rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1 id="today-in-vs-code-or-the-claude-code-app-what-is-wrong-with-it-and-what-edit-md-does-instead">Today in VS Code or the Claude Code app — what is wrong with it, and what edit-md does instead</h1>
+<p><em>A document about saving time.</em>
+<em>Reading it takes some; it may save you a great deal more.</em></p>
+<blockquote>
+<p>What it says of Claude Code is checked against code.claude.com and its changelog as of 2026-12-03 (version 2.1.335); some of the newest parts need the extension's opt-in <em>new look</em>.
+<strong>[report]</strong> marks a community report, not documented behaviour.</p>
+</blockquote>
+<h2 id="the-point">The point</h2>
+<ul>
+<li>The chat is where the work gets driven forward: a turn of text in, a turn of text out, is how a language model works in the end.</li>
+<li>Whether it is even good at that — at keeping you engaged in what the work knows and has decided — is open to doubt; but that is not what this document challenges.</li>
+<li>What this document challenges is the rest: most of the practical time in development goes into getting the plan and the specification right.</li>
+<li>That is editing files: reading them, questioning them, settling them.</li>
+<li>edit-md does that part with care — in the file, where it lasts — and leaves the chat to drive.</li>
+<li>edit-md is a showcase: how far one review gets when ergonomics are pushed properly — every key, every pointer trip, every lost place taken seriously.</li>
+</ul>
+<h2 id="how-to-read-this">How to read this</h2>
+<p>The default is VS Code with the Claude Code extension, the stronger of the two everyday surfaces: the Claude Code desktop app generally loses to it.
+So the case is made against the harder opponent, and where the app does better, it says so.</p>
+<p>Every part is one table, one argument per row, in four columns:</p>
+<ul>
+<li><strong>What the default offers</strong> — VS Code with the Claude Code extension, as documented.</li>
+<li><strong>What people end up doing</strong> — a projection: what a capable person ends up doing, given what the tool offers.</li>
+<li><strong>How edit-md mitigates it</strong> — what the review page does instead.</li>
+<li><strong>What it buys</strong> — ⏱ speed, 🎯 focus, 🧘 sanity, each icon sized by how much and followed by a few words on what it buys in that row: <strong style="font-size:1.6em">⏱</strong> much, <strong style="font-size:1.05em">⏱</strong> some, <strong style="font-size:.7em;opacity:.25">⏱</strong> none.
+<ul>
+<li><strong>⏱ speed</strong> — seconds and keystrokes saved; the part the Keystroke-Level Model can count.</li>
+<li><strong>🎯 focus</strong> — eyes and mind stay on the text: no place lost, no trip to the chat, no switch of view.</li>
+<li><strong>🧘 sanity</strong> — less to hold in your head, nothing lost, no surprises, trust that what you sent arrived and was understood.</li>
+</ul>
+</li>
+</ul>
+<p>The ratings are a judgement, not a measurement.
+In edit-md itself, a row is the smallest block the review page picks: Alt+click or stamp a row to answer one argument.</p>
+<p>Part 0 is the ground the rest stands on: where the work lives, the two rhythms of agent and reviewer, and what gets pushed away.
+The parts after it follow one review from start to finish, then the keys, then making the tool your own.
+After them: one strongman review, counted step by step; the objection that writing by hand makes you think; what already exists elsewhere; where VS Code still wins; questions for your own experience; and, to end, an invitation to try it yourself.</p>
+<h2 id="who-this-is-for">Who this is for</h2>
+<p>Two audiences, and the case is made to each differently.</p>
+<ul>
+<li><strong>People who do not program</strong>: git, repositories, the terminal and the editor are a wall, and they are lost in this way of working.
+Here they read a rendered page, point and speak; the agent handles the files and git, and steers them into keeping their work in files, the new way, with AI backing.
+The file still lands in the repository as the contract; they never have to touch git for it.
+Part 0's <em>Where the work lives</em> is written for them.</li>
+<li><strong>Seasoned developers</strong>: the tooling is no problem; the habits are.
+They stick to the old ways of thinking, take the chat plus their editor as already optimal, and believe typing it out is where the thinking happens.
+They would gain as much; they just do not think it can work for them.
+The strongman review and the objection are written for them.</li>
+</ul>
+<h2 id="the-ground">0. The ground</h2>
+<h3 id="where-the-work-lives-for-people-who-do-not-program">Where the work lives — for people who do not program</h3>
+<p>Developers keep what lasts in files by habit: code, commits, a README.
+This part is for everyone else.</p>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A chat that steers the session</td>
+<td>keep their decisions in the chat, the only place they know</td>
+<td>every review ends in the file: the agent applies the notes to it</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> decisions kept in the file</td>
+</tr>
+<tr>
+<td>The session as the memory, gone or blurred on <code>/clear</code>, a compaction or a new session</td>
+<td>start every session by explaining it all again</td>
+<td>the file is read again by every later session: nothing to explain twice</td>
+<td><strong style="font-size:1.6em">⏱</strong> no explaining it all again · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> every session starts informed</td>
+</tr>
+<tr>
+<td>A transcript nobody else sees</td>
+<td>have nothing to hand a colleague; &quot;what did we agree&quot; has no answer</td>
+<td>the file is shared and versioned, and a repo's labels, glossary and settings live beside it in <code>.claude/edit-md/</code></td>
+<td><strong style="font-size:1.05em">⏱</strong> nothing to retell a colleague · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> one shared answer to what was agreed</td>
+</tr>
+<tr>
+<td>Git, a repository and a terminal as the way to share files</td>
+<td>stay out of git, and so out of the team's shared work</td>
+<td>the agent writes the file and commits it when asked; they only ever see the rendered page</td>
+<td><strong style="font-size:1.05em">⏱</strong> no git to learn · <strong style="font-size:1.05em">🎯</strong> only the page to look at · <strong style="font-size:1.6em">🧘</strong> in the team's work without git</td>
+</tr>
+</tbody>
+</table>
+<p>The chat stays for starting and steering work; what must last goes into the file.</p>
+<h3 id="two-rhythms-the-agents-turns-your-reading">Two rhythms: the agent's turns, your reading</h3>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A chat that runs in turns: you speak, the agent works, the agent answers</td>
+<td>fall into the agent's rhythm: speak when it is their turn, then wait or watch</td>
+<td>the page never waits on the agent: you read on, and notes queue on the server</td>
+<td><strong style="font-size:1.05em">⏱</strong> no waiting on the agent · <strong style="font-size:1.6em">🎯</strong> reading never stops · <strong style="font-size:1.6em">🧘</strong> you set the pace</td>
+</tr>
+<tr>
+<td>The agent's turn at the bottom of the chat</td>
+<td>stop reading to read the agent's turn, then find their place again</td>
+<td>the agent's answer lands under the note it answers; the document never moves</td>
+<td><strong style="font-size:1.05em">⏱</strong> no trip to the chat · <strong style="font-size:1.6em">🎯</strong> place kept · <strong style="font-size:1.05em">🧘</strong> the answer is where you asked</td>
+</tr>
+<tr>
+<td>Messages queued into the running turn</td>
+<td>push several topics into one turn, and get one mixed answer</td>
+<td>the agent is woken one event at a time, in the order you acted</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:1.05em">🎯</strong> one topic at a time · <strong style="font-size:1.6em">🧘</strong> no mixed answers</td>
+</tr>
+<tr>
+<td>One way to talk: the next message</td>
+<td>pick between asking now and losing the thought</td>
+<td><em>Send now</em> for what needs an answer now, drafts for what can wait, the end of the review for the rest</td>
+<td><strong style="font-size:1.05em">⏱</strong> the right channel at once · <strong style="font-size:1.05em">🎯</strong> no holding a thought · <strong style="font-size:1.6em">🧘</strong> nothing lost between turns</td>
+</tr>
+</tbody>
+</table>
+<p>The rule behind it: where the two rhythms clash, the reviewer's sanity and focus win over being AI-friendly at all cost, even when that costs the agent a wake-up or some tokens.</p>
+<p>In practice the cost is smaller than it looks:</p>
+<ul>
+<li>The server costs the agent something of its own: a wake-up per event, a short CLI call per answer, the event's JSON.</li>
+<li>Against that, the agent goes over the whole document far less often: it reads only the lines a note points at, never re-prints the document, and settles a note in fewer turns, because the note carries its place and its intent.</li>
+<li>The wake-ups come more often, but each is small; the whole-document passes they replace are the large cost.</li>
+</ul>
+<h3 id="nothing-you-had-goes-missing">Nothing you had goes missing</h3>
+<p>Much of today's searching is for things nobody needed to search for: they were there a moment ago, and something pushed them away.</p>
+<table>
+<thead>
+<tr>
+<th>what gets pushed away</th>
+<th>what people end up doing</th>
+<th>how edit-md keeps it in place</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The answer, by the next message in the chat</td>
+<td>scroll the chat back up to find it</td>
+<td>it stays under its note, beside its passage (part 3)</td>
+<td><strong style="font-size:1.05em">⏱</strong> no scrolling back · <strong style="font-size:1.6em">🎯</strong> the answer where you asked · <strong style="font-size:1.05em">🧘</strong> nothing to look for</td>
+</tr>
+<tr>
+<td>Your reading place, by every trip to the chat</td>
+<td>find the passage again</td>
+<td>the document never moves (part 3)</td>
+<td><strong style="font-size:1.05em">⏱</strong> no refinding · <strong style="font-size:1.6em">🎯</strong> reading never breaks · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+<tr>
+<td>An earlier decision, by a long chat or a compaction</td>
+<td>search the history, or ask again</td>
+<td>its thread, anchored to its passage (part 4)</td>
+<td><strong style="font-size:1.05em">⏱</strong> no history search · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> decisions stay findable</td>
+</tr>
+<tr>
+<td>The chat about one topic, by newer chats</td>
+<td>hunt through the history or the tabs</td>
+<td>a chip that keeps its slot, or 📌 (part 4)</td>
+<td><strong style="font-size:1.6em">⏱</strong> one click to it · <strong style="font-size:1.05em">🎯</strong> no hunting · <strong style="font-size:1.05em">🧘</strong> every chat in sight</td>
+</tr>
+<tr>
+<td>The agent's open questions, by its next answer</td>
+<td>map &quot;1. … 2. …&quot; back to the text by hand</td>
+<td>marks, listed under their heading until settled (part 9)</td>
+<td><strong style="font-size:1.05em">⏱</strong> no mapping back · <strong style="font-size:1.05em">🎯</strong> questions shown in place · <strong style="font-size:1.6em">🧘</strong> nothing overlooked</td>
+</tr>
+<tr>
+<td>What changed, by the next revision</td>
+<td>re-read the whole document</td>
+<td>the round's changes, marked (part 8)</td>
+<td><strong style="font-size:1.6em">⏱</strong> read only what moved · <strong style="font-size:1.05em">🎯</strong> straight to the changes · <strong style="font-size:1.6em">🧘</strong> nothing re-checked twice</td>
+</tr>
+</tbody>
+</table>
+<h2 id="reading-the-document">1. Reading the document</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A long answer as a chat message, in a narrow pane</td>
+<td>read 200 lines of plan in a column built for short turns</td>
+<td>any Markdown file renders in a wide column, in its own browser window per session, each document a tab</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:1.6em">🎯</strong> a wide page, its own window · <strong style="font-size:1.05em">🧘</strong> long text reads as text</td>
+</tr>
+<tr>
+<td>A chat that fills with the agent's work between the answers: tool calls, file reads, edits, status lines; the focus view (Ctrl+Alt+F) hides tool calls, tool results and thinking behind expandable rows, but the turns still stack up</td>
+<td>scroll past the chatter to find the content, and see a few lines of answer per screen</td>
+<td>the agent's work never reaches the page: the screen holds the document, your notes and the answers, nothing else</td>
+<td><strong style="font-size:1.05em">⏱</strong> no scrolling past chatter · <strong style="font-size:1.6em">🎯</strong> a whole screen of content · <strong style="font-size:1.05em">🧘</strong> nothing to filter out</td>
+</tr>
+<tr>
+<td>Plan mode's plan as a Markdown document with inline comments</td>
+<td>comment on the plan, and on nothing else: for any other <code>.md</code> it is an open feature request (<a href="https://github.com/anthropics/claude-code/issues/82643">#82643</a>)</td>
+<td>any Markdown file, in every round</td>
+<td><strong style="font-size:1.6em">⏱</strong> comments on any file · <strong style="font-size:1.6em">🎯</strong> no quoting in a chat · <strong style="font-size:1.05em">🧘</strong> one way for every document</td>
+</tr>
+<tr>
+<td>Plan comments, sent before Claude begins</td>
+<td>give feedback once; the docs describe no answer under a comment, no follow-up, no next round; [report] comments sometimes never arrived (<a href="https://github.com/anthropics/claude-code/issues/72234">#72234</a>)</td>
+<td>each note gets its answer under it, can be followed up, and the next round shows what changed</td>
+<td><strong style="font-size:1.05em">⏱</strong> follow-ups in place · <strong style="font-size:1.6em">🎯</strong> answers under the notes · <strong style="font-size:1.6em">🧘</strong> feedback arrives and is answered</td>
+</tr>
+<tr>
+<td>The source view</td>
+<td>read pipes, hashes and fences; lose the thread in tables and nested lists</td>
+<td>rendered, Mermaid diagrams and front matter included, all of it commentable</td>
+<td><strong style="font-size:1.05em">⏱</strong> no parsing markup · <strong style="font-size:1.6em">🎯</strong> read what was meant · <strong style="font-size:1.05em">🧘</strong> tables readable</td>
+</tr>
+<tr>
+<td>The Markdown preview, read-only</td>
+<td>read in the preview, act in the source, with the chat beside them — three panes sharing one window, each a third of it — and keep the two views in step in their head</td>
+<td>the rendered page is where you act: every block maps back to its file lines</td>
+<td><strong style="font-size:1.6em">⏱</strong> no second view · <strong style="font-size:1.6em">🎯</strong> read and act in one place · <strong style="font-size:1.6em">🧘</strong> nothing to keep in step</td>
+</tr>
+</tbody>
+</table>
+<h2 id="pointing-at-the-spot">2. Pointing at the spot</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A selection in the source editor, shared with Claude; Alt+K inserts <code>@file#5-10</code></td>
+<td>read in the preview, then find the same lines again in the source to select them; for the preview the docs describe nothing</td>
+<td>select in the rendered page: the selection is the reference</td>
+<td><strong style="font-size:1.6em">⏱</strong> no finding lines in the source · <strong style="font-size:1.6em">🎯</strong> select what you read · <strong style="font-size:1.05em">🧘</strong> the reference is exact</td>
+</tr>
+<tr>
+<td>The prompt box</td>
+<td>retype or paste the passage, often not exactly; take the eyes off the text and find the place again</td>
+<td>the note box opens on the selection: no menu, no copy, no quote</td>
+<td><strong style="font-size:1.6em">⏱</strong> no retyping or pasting · <strong style="font-size:1.6em">🎯</strong> eyes stay on the text · <strong style="font-size:1.05em">🧘</strong> the quote is exact</td>
+</tr>
+<tr>
+<td>A quote as plain text</td>
+<td>send a phrase that occurs twice, and leave the agent to guess which</td>
+<td>the place you selected decides; <code>exact: false</code> says when only the block could be placed</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> no guessing which occurrence</td>
+</tr>
+<tr>
+<td>The agent re-reading the file for the context around a spot</td>
+<td>pay for the whole file on every read: since 2.1.317 an unchanged file is no longer cut short</td>
+<td>the agent gets <code>{label, text, quote, lines, sourceStart, sourceEnd, exact}</code>, never the document</td>
+<td><strong style="font-size:1.05em">⏱</strong> shorter agent turns · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> context kept for the work</td>
+</tr>
+<tr>
+<td>Selection by dragging</td>
+<td>drag carefully across a whole item to point at it</td>
+<td>Alt+click takes a whole block, a table row being the smallest; Alt+G a note on the whole document</td>
+<td><strong style="font-size:1.6em">⏱</strong> one click for a whole block · <strong style="font-size:1.05em">🎯</strong> no careful dragging · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="b.pointing-in-depth-what-exact-targeting-gains-over-naming-it-in-the-chat">2b. Pointing, in depth: what exact targeting gains over naming it in the chat</h2>
+<p>In the chat you <em>name</em> a place: &quot;the retention part&quot;, &quot;where it says export&quot;.
+In edit-md you <em>point</em> at it, and the note carries the place itself: the quote, the exact file lines, the character offsets, and whether the match was exact.
+Naming asks the agent to find the place; pointing hands it over.
+The difference matters most where it is least visible: in a long document the agent has not read whole.</p>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Naming a place in words: &quot;the retention part&quot;, &quot;where it says export&quot;</td>
+<td>leave the agent to find it: a search, a read, a pick among the hits</td>
+<td>the note carries the exact lines and offsets; the agent reads those lines and nothing else</td>
+<td><strong style="font-size:1.6em">⏱</strong> no search turn · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> the agent starts where you are</td>
+</tr>
+<tr>
+<td>One term used in several places, in different senses</td>
+<td>ask &quot;change export to sync&quot;, and have it changed in places they never meant, or in the wrong one only</td>
+<td>the change is bound to the one occurrence selected; the others stay untouched</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> only what you pointed at changes</td>
+</tr>
+<tr>
+<td>An agent that has not read the whole document, and edits by matching text</td>
+<td>have it change passages it never read in context, and they never saw, because the words matched</td>
+<td>it edits where it was pointed, and reads around that spot when it needs the context</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> no edits outside what you read</td>
+</tr>
+<tr>
+<td>The agent's own Edit tool, whose old text must be unique in the file unless it replaces every occurrence</td>
+<td>have the agent widen the text until it is unique, or replace them all — a choice made without them</td>
+<td>the lines and offsets make the target unique before the agent reads a word</td>
+<td><strong style="font-size:1.05em">⏱</strong> no widening round trips · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> no blind replace-all</td>
+</tr>
+<tr>
+<td>One sentence carrying both the where and the what</td>
+<td>have the agent split the place from the instruction, sometimes wrongly: &quot;move the note under retention&quot; — which note, and under which?</td>
+<td>the where is the anchor; the what is the label and the text: separate fields, nothing to parse</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> no misread requests</td>
+</tr>
+<tr>
+<td>The where dictated along with the what</td>
+<td>have the place go through speech recognition too: &quot;the secret results section&quot;</td>
+<td>the place is selected, never spoken: a misheard word can blur the instruction, never the location</td>
+<td><strong style="font-size:1.05em">⏱</strong> say only what changes · <strong style="font-size:1.05em">🎯</strong> eyes stay on the spot · <strong style="font-size:1.6em">🧘</strong> the place is never misheard</td>
+</tr>
+<tr>
+<td>Places with no good name: a table row, a diagram label, a line of front matter, the point between two sentences</td>
+<td>describe them: &quot;the third row of the second table&quot;, &quot;after the sentence about badges&quot;</td>
+<td>Alt+click the row, select the diagram label, mark an insert point at an exact offset</td>
+<td><strong style="font-size:1.6em">⏱</strong> no describing structure · <strong style="font-size:1.05em">🎯</strong> pointing, not describing · <strong style="font-size:1.05em">🧘</strong> exact even without words</td>
+</tr>
+<tr>
+<td>A file that changed since they read it: the agent's own edit, another run's, a colleague's</td>
+<td>point by a name that now matches something else, or nothing</td>
+<td>the note carries the quote as well as the lines; when the file changed, the agent finds the place by quote, and <code>exact: false</code> says when only the block could be placed</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> a stale reference flagged, not guessed</td>
+</tr>
+<tr>
+<td>Checking that the right place changed</td>
+<td>read the agent's summary, or the whole document again</td>
+<td>the next round marks exactly the blocks that changed, so a change outside what you pointed at stands out</td>
+<td><strong style="font-size:1.6em">⏱</strong> no re-reading to verify · <strong style="font-size:1.05em">🎯</strong> straight to the changes · <strong style="font-size:1.6em">🧘</strong> every stray edit visible</td>
+</tr>
+<tr>
+<td>The agent reading the whole file to be sure which place was meant</td>
+<td>pay for the whole file on every read, since 2.1.317</td>
+<td>it reads only the lines a note points at</td>
+<td><strong style="font-size:1.05em">⏱</strong> shorter turns · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> context kept for the work</td>
+</tr>
+<tr>
+<td>The agent naming a place back: &quot;see the part on retries&quot;</td>
+<td>go and look for it</td>
+<td>marks put the agent's pointer on the exact span in the page, and its answer sits under your note</td>
+<td><strong style="font-size:1.6em">⏱</strong> no looking for it · <strong style="font-size:1.6em">🎯</strong> the place is lit · <strong style="font-size:1.05em">🧘</strong> both sides point the same way</td>
+</tr>
+</tbody>
+</table>
+<p>In short: a name is a search the agent runs on your behalf, and every search can land somewhere else.
+An agent that has not read the whole document cannot know where else the words occur, nor what they mean there.
+Pointing removes the search: the reviewer's intent arrives with its place attached, and the edit stays inside it.</p>
+<h2 id="asking-mid-read-and-where-the-answer-lands">3. Asking mid-read, and where the answer lands</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alt+Y to the prompt box, a message, Enter</td>
+<td>leave the document to ask</td>
+<td>Send now (Ctrl+Shift+Enter) from the note on the passage itself</td>
+<td><strong style="font-size:1.05em">⏱</strong> one key from the note · <strong style="font-size:1.6em">🎯</strong> never leave the passage · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+<tr>
+<td>The prompt box: in our use, cramped for a long note; [report] in VS Code it grows over the latest reply with no way to resize it (<a href="https://github.com/anthropics/claude-code/issues/86152">#86152</a>), and Up at its top replaces the draft with the previous message (<a href="https://github.com/anthropics/claude-code/issues/89928">#89928</a>, open); the CLI moves the cursor within the prompt first, and only then through history</td>
+<td>write long notes in a slot, and lose their text, or their patience, when the cursor moves up</td>
+<td>the note box is large, docked over the lower third of the document column and resizable; the arrow keys only move the cursor; a note once added survives a reload</td>
+<td><strong style="font-size:1.05em">⏱</strong> no fighting the box · <strong style="font-size:1.05em">🎯</strong> the whole note in view · <strong style="font-size:1.6em">🧘</strong> no text lost to the history</td>
+</tr>
+<tr>
+<td>The answer at the bottom of the chat</td>
+<td>leave the document again to read it; watch a second answer push the first one up</td>
+<td>the answer lands under its note, beside its highlight, while you read on</td>
+<td><strong style="font-size:1.05em">⏱</strong> no scrolling for answers · <strong style="font-size:1.6em">🎯</strong> read on while it answers · <strong style="font-size:1.05em">🧘</strong> each answer by its question</td>
+</tr>
+<tr>
+<td>Messages queued while Claude works, delivered within the running turn</td>
+<td>mix two topics in one turn</td>
+<td>each note an event of its own; a send already on its way cannot go twice</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:1.05em">🎯</strong> topics stay apart · <strong style="font-size:1.6em">🧘</strong> no double sends, no mixed turns</td>
+</tr>
+<tr>
+<td>A chat that is busy or not, seen only in the chat</td>
+<td>glance at the chat to see whether anything is happening</td>
+<td><em>waiting for the answer 0:12</em> on the card; each tab says whether the agent listens or is busy</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:1.6em">🎯</strong> no glancing at the chat · <strong style="font-size:1.6em">🧘</strong> you know it was heard</td>
+</tr>
+<tr>
+<td>Every question a turn of the main session</td>
+<td>ask fewer questions than they should</td>
+<td>asking costs a selection and a key; side questions can go to separate runs (part 11)</td>
+<td><strong style="font-size:1.05em">⏱</strong> asking is cheap · <strong style="font-size:1.05em">🎯</strong> ask while it is fresh · <strong style="font-size:1.05em">🧘</strong> everything worth asking gets asked</td>
+</tr>
+</tbody>
+</table>
+<h2 id="several-topics-at-once">4. Several topics at once</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One conversation, in order; the docs describe no threads</td>
+<td>interleave topics; scroll and search to get back to one</td>
+<td>a thread per note, anchored to its passage; follow-ups stay in it; ⤢ or a double-click opens it large</td>
+<td><strong style="font-size:1.05em">⏱</strong> no scroll-and-search · <strong style="font-size:1.6em">🎯</strong> a topic stays by its passage · <strong style="font-size:1.6em">🧘</strong> topics never interleave</td>
+</tr>
+<tr>
+<td><em>Quote</em> and <em>Side question</em> on text in a reply (new look)</td>
+<td>carry a piece of an old answer into a new message at the bottom, where the topic continues in the one line of the chat</td>
+<td>the thread continues where it started</td>
+<td><strong style="font-size:1.05em">⏱</strong> no carrying quotes over · <strong style="font-size:1.05em">🎯</strong> context stays in the thread · <strong style="font-size:1.05em">🧘</strong> one place per topic</td>
+</tr>
+<tr>
+<td>Conversations in tabs</td>
+<td>split the work across tabs: what one tab settles, the others do not know</td>
+<td>one session answers every thread, so what is settled in one carries into the others and into the edit</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> one session knows it all</td>
+</tr>
+<tr>
+<td>Searchable session history</td>
+<td>hunt for the conversation, then scroll within it</td>
+<td>a chip per chat in the top bar: slots that never move, <code>+N ▾</code> for the rest, 📌, ⏳ waiting, ● unread, 🤖 started by the agent</td>
+<td><strong style="font-size:1.6em">⏱</strong> every chat one click away · <strong style="font-size:1.05em">🎯</strong> no hunting · <strong style="font-size:1.05em">🧘</strong> state seen at a glance</td>
+</tr>
+<tr>
+<td>Compaction: up to five recent files read again, a file over 5,000 tokens as its path only</td>
+<td>lose an early decision without noticing</td>
+<td>threads live on the server; <code>edit-md thread</code> prints one back for an agent that lost it</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> decisions survive compaction</td>
+</tr>
+</tbody>
+</table>
+<h2 id="collecting-notes-then-handing-them-over">5. Collecting notes, then handing them over</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plan comments, sent together</td>
+<td>batch notes on the plan, and only on the plan</td>
+<td>Add (Ctrl+Enter) keeps a draft on any document; Send drafts (N) hands the drafts over as one group, mid-read</td>
+<td><strong style="font-size:1.6em">⏱</strong> notes on any document · <strong style="font-size:1.05em">🎯</strong> hand over without stopping · <strong style="font-size:1.05em">🧘</strong> groups stay coherent</td>
+</tr>
+<tr>
+<td>One long prompt</td>
+<td>describe every place in words, scrolling between the document and the prompt for every remark</td>
+<td>each draft carries its place already</td>
+<td><strong style="font-size:1.6em">⏱</strong> no describing places · <strong style="font-size:1.6em">🎯</strong> no shuttling to the prompt · <strong style="font-size:1.05em">🧘</strong> each note where it belongs</td>
+</tr>
+<tr>
+<td>One message per remark</td>
+<td>let the agent edit after each, and the file moves under them while they read</td>
+<td>drafts wait until you send them; nothing moves until you say</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:1.6em">🎯</strong> the text holds still · <strong style="font-size:1.6em">🧘</strong> nothing moves until you say</td>
+</tr>
+<tr>
+<td>&quot;Accept this plan?&quot; in plan mode; elsewhere nothing</td>
+<td>end with &quot;looks good, go on&quot; in the chat</td>
+<td>Approve, Apply &amp; review or Apply silently; closing the tab means not approved; a sleeping laptop is told apart from a closed tab</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> a clear end, nothing approved by accident</td>
+</tr>
+</tbody>
+</table>
+<h2 id="quick-verdicts-on-many-items">6. Quick verdicts on many items</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The prompt box</td>
+<td>type &quot;1 ok, 2 drop, 3 ok …&quot;, though the items have no numbers</td>
+<td>Alt+5 arms 👍 and every block you click is stamped, with no text; Alt+6 switches to 👎; a tap on Alt ends it</td>
+<td><strong style="font-size:1.6em">⏱</strong> a click per verdict · <strong style="font-size:1.05em">🎯</strong> no typing lists · <strong style="font-size:1.05em">🧘</strong> nothing to number</td>
+</tr>
+<tr>
+<td>Their own numbering</td>
+<td>act on the wrong item when a number slips, and find out only afterwards</td>
+<td>no numbers: you click the item itself, and the stamp carries its block and lines</td>
+<td><strong style="font-size:1.05em">⏱</strong> no numbering · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> the right item, every time</td>
+</tr>
+<tr>
+<td>Words chosen anew each time</td>
+<td>write &quot;approved&quot; or &quot;drop this&quot; in full, a little differently each time</td>
+<td>labels are fixed instructions, a repo's own if it wants; tap Ctrl+Shift for the palette, twice for the last label again</td>
+<td><strong style="font-size:1.05em">⏱</strong> a key per label · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> one shared vocabulary</td>
+</tr>
+</tbody>
+</table>
+<h2 id="asking-for-changes">7. Asking for changes</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The editor: change a large text by typing and deleting, a character at a time</td>
+<td>rework by hand everything that follows from one changed decision, and miss some of it</td>
+<td>move the pivot in one sentence — <em>retention is 30 days, not 90</em> — and the agent carries every implication through the document; the next round marks each place it touched</td>
+<td><strong style="font-size:1.6em">⏱</strong> one sentence instead of an hour · <strong style="font-size:1.6em">🎯</strong> think about the pivot, not the keystrokes · <strong style="font-size:1.6em">🧘</strong> no implication missed, every one shown</td>
+</tr>
+<tr>
+<td>The prompt box</td>
+<td>describe where, what goes and what comes; for a removal the <em>where</em> is all of it</td>
+<td>✏️ Change takes the selection and the new wording; 🗑️ Remove needs no text; ➕ Insert marks a point</td>
+<td><strong style="font-size:1.6em">⏱</strong> the where comes free · <strong style="font-size:1.05em">🎯</strong> no describing places · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+<tr>
+<td>The source editor</td>
+<td>fix a typo by hand, fast; keep a change consistent through the document by hand, slowly</td>
+<td>the agent carries a change through the whole document; a typo is still faster by hand</td>
+<td><strong style="font-size:1.05em">⏱</strong> consistent edits done for you · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> no spot missed</td>
+</tr>
+<tr>
+<td>A request phrased anew each time</td>
+<td>ask for the same kind of change in different words, and get different results</td>
+<td>each label is a plain instruction, shown on hover, which you can rewrite</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> same request, same result</td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-one-character-moves">What one character moves</h3>
+<ul>
+<li><strong>Typed into the raw file</strong>, a keystroke changes one character at most, and most keystrokes — arrows, selections, deletes to get there — change none: under one character moved per character typed.</li>
+<li><strong>Said to the agent</strong>, measured on this very document: a 280-character note, <em>list the three ratings with a brief summary each, drop the summing up</em>, spoken and not typed, became 3,818 characters written into 169 cells across 73 rows, plus a whole section removed — about 14 characters of document per character said, and no keystroke at all.</li>
+<li><strong>The lever creates the review problem:</strong> one sentence can move a whole document, and nobody re-reads a whole document after every sentence.</li>
+<li><strong>So the review has to be as fast as the lever:</strong> the next round marks every block the sentence touched, lists each with its old text under its heading, and lets you question any of them in place — you read what moved, not what stayed.</li>
+<li>That is why parts 7 and 8 come as a pair: moving the pivot pays only when seeing what moved is just as cheap.</li>
+</ul>
+<h2 id="seeing-what-changed">8. Seeing what changed</h2>
+<p>In practice, working through the chat alone, people spend a good share of their time re-reading text they already checked, because nothing shows what moved since they last read it.
+That makes the change marks one of the most important things in edit-md: the bigger the lever of part 7, the more re-reading they save.</p>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A side-by-side diff per edit in manual mode, per change since 2.1.275, though not above 100 changes</td>
+<td>review one edit at a time, as it lands, in the source</td>
+<td>the next round opens with everything that changed since you last saw it marked, in the rendered page</td>
+<td><strong style="font-size:1.6em">⏱</strong> one pass per round · <strong style="font-size:1.05em">🎯</strong> changes seen as you read · <strong style="font-size:1.05em">🧘</strong> nothing reviewed twice</td>
+</tr>
+<tr>
+<td>Auto and Accept-edits modes, in which Claude edits most files without asking</td>
+<td>let edits through unseen</td>
+<td>the round's changes are marked whatever the permission mode</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> no edit slips by unseen</td>
+</tr>
+<tr>
+<td>Rewind; the CLI's per-turn <code>/diff</code>; no per-turn diff in the VS Code docs; <code>git diff</code> after a commit</td>
+<td>re-read the whole document after a revision, or skip it</td>
+<td>the baseline is what you last saw, kept on disk per document, across sessions and reinstalls</td>
+<td><strong style="font-size:1.6em">⏱</strong> no re-reading the whole · <strong style="font-size:1.6em">🎯</strong> straight to what moved · <strong style="font-size:1.6em">🧘</strong> holds across days and sessions</td>
+</tr>
+<tr>
+<td>A line diff of prose</td>
+<td>read a reflowed paragraph as wholly changed</td>
+<td>blocks are compared as text: a reflow is no change; code keeps its indentation as meaningful</td>
+<td><strong style="font-size:1.05em">⏱</strong> no false changes · <strong style="font-size:1.05em">🎯</strong> real changes stand out · <strong style="font-size:1.05em">🧘</strong> a diff you can trust</td>
+</tr>
+<tr>
+<td>A diff of the source</td>
+<td>map source lines back to what they read</td>
+<td>bars in the margin, a tick where a block was removed, and a list in the left pane with the old text under each heading</td>
+<td><strong style="font-size:1.6em">⏱</strong> no mapping lines back · <strong style="font-size:1.6em">🎯</strong> changes in the rendered page · <strong style="font-size:1.05em">🧘</strong> old text beside new</td>
+</tr>
+</tbody>
+</table>
+<p>The agent gets only a count of the changes, no diff in its context, and any changed block can be questioned in place.</p>
+<p>The desktop app does better than VS Code here: you comment on lines of a diff, submit the comments together, and Claude answers with a new diff — still a diff of the source, one turn at a time.</p>
+<h2 id="the-agent-pointing-back">9. The agent pointing back</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;Open questions: 1. … 2. …&quot; at the end of an answer</td>
+<td>map each item back to its place in the document by hand</td>
+<td>marks: highlights with a note, in named sets, listed under their heading, with a dot in the outline; one focused at a time</td>
+<td><strong style="font-size:1.6em">⏱</strong> no mapping back by hand · <strong style="font-size:1.6em">🎯</strong> decisions shown in place · <strong style="font-size:1.05em">🧘</strong> nothing overlooked</td>
+</tr>
+<tr>
+<td>Answers by number</td>
+<td>answer &quot;re 2: …&quot;, and watch the list scroll away</td>
+<td>Resolve on a mark opens a note linked to it; marks follow edits and rounds until the agent drops them</td>
+<td><strong style="font-size:1.05em">⏱</strong> answer from the mark · <strong style="font-size:1.05em">🎯</strong> no &quot;re 2&quot; · <strong style="font-size:1.6em">🧘</strong> marks stay until settled</td>
+</tr>
+</tbody>
+</table>
+<h2 id="finding-by-meaning">10. Finding by meaning</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ctrl+F</td>
+<td>miss the same idea in other words</td>
+<td>🔍 Seek: describe what you want to see, as to a colleague, and every place found is highlighted as one set</td>
+<td><strong style="font-size:1.05em">⏱</strong> one ask finds all · <strong style="font-size:1.05em">🎯</strong> hits shown in place · <strong style="font-size:1.05em">🧘</strong> meaning, not strings</td>
+</tr>
+<tr>
+<td>Asking the agent &quot;where do we assume X?&quot;</td>
+<td>get quotes in the chat, then Ctrl+F each one back</td>
+<td>each hit is one click away in the left pane; several seeks live side by side</td>
+<td><strong style="font-size:1.6em">⏱</strong> no Ctrl+F per quote · <strong style="font-size:1.6em">🎯</strong> a click per hit · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="keeping-the-sessions-context-clean">11. Keeping the session's context clean</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Every question in the main session's context</td>
+<td>fill the context the real work needs, and bring compaction closer</td>
+<td>per note, who answers: 💬 the session, 🧊 a blank run, 📁 a run with the repo's context, 📝 a run briefed by the session, 🔨 a run that may edit</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> the session's context kept for the work</td>
+</tr>
+<tr>
+<td><code>/btw</code> and <em>Side question</em>: one kind of aside, answered in a side panel</td>
+<td>ask an aside away from the passage it is about</td>
+<td>the answer lands in the note's thread, beside the passage; the model and the effort are picked per send</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:1.6em">🎯</strong> the aside stays by its passage · <strong style="font-size:1.05em">🧘</strong> you pick who answers</td>
+</tr>
+<tr>
+<td>A new conversation for more than an aside</td>
+<td>paste the document and explain it all again</td>
+<td>📝 Brief: the session writes the brief, a separate run answers, and the session never sees the answer</td>
+<td><strong style="font-size:1.6em">⏱</strong> no briefing by hand · <strong style="font-size:1.05em">🎯</strong> stay in the page · <strong style="font-size:1.05em">🧘</strong> the session stays clean</td>
+</tr>
+<tr>
+<td>The same set-up typed for the same kind of answer</td>
+<td>type the same instructions every time they want, say, a counter-argument</td>
+<td>a way of answering becomes a send button of its own, by asking for it</td>
+<td><strong style="font-size:1.6em">⏱</strong> one click for a set-up · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> the same way every time</td>
+</tr>
+</tbody>
+</table>
+<h2 id="skills-from-where-you-read">12. Skills from where you read</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/skill-name</code> in the prompt box</td>
+<td>leave the document to name a skill</td>
+<td>Ctrl+Space in any note: the repo's skills and your own, a search, each one's description</td>
+<td><strong style="font-size:1.05em">⏱</strong> names from a list · <strong style="font-size:1.6em">🎯</strong> never leave the note · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+<tr>
+<td>A skill whose front matter says <code>disable-model-invocation: true</code> — an invisible switch: only you can start it, by typing <code>/name</code>; Claude never sees it, and Claude Code blocks it if Claude tries; no surface documents a mark for it</td>
+<td>ask for it in words, and the agent cannot even see that the skill exists; after a compaction, type <code>/name</code> again without knowing why</td>
+<td>❗ marks such a skill in the picker until the session has run it; the agent says it cannot start it, and asks you to type it in the chat once</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> the switch made visible</td>
+</tr>
+</tbody>
+</table>
+<h2 id="opening-what-the-document-names">13. Opening what the document names</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A file name Claude sends in the chat, opened in the editor with a click</td>
+<td>use it: it works</td>
+<td>the same for any path written in the document</td>
+<td><strong style="font-size:1.05em">⏱</strong> any path, one click · <strong style="font-size:1.05em">🎯</strong> no leaving the page · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+<tr>
+<td>A written link in a Markdown file opens; a path written as plain text does not</td>
+<td>press Ctrl+P and type a name they can already see</td>
+<td>links, plain paths (<code>client/app.js:143</code>, <code>C:\notes\todo.txt</code>) and the file's own name in the top bar open with one click</td>
+<td><strong style="font-size:1.6em">⏱</strong> no Ctrl+P typing · <strong style="font-size:1.05em">🎯</strong> open from where you read · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+<tr>
+<td>Asking the agent to open a file</td>
+<td>spend a model turn and tokens on a mechanical act</td>
+<td>the server opens by a fixed rule, no model, no tokens: an <code>.md</code> as a review tab, a folder in the file manager, code at the line in the session's VS Code window, a script only shown in its folder; the agent hears of it afterwards</td>
+<td><strong style="font-size:1.6em">⏱</strong> opens at once · <strong style="font-size:1.05em">🎯</strong> no agent turn to wait for · <strong style="font-size:1.05em">🧘</strong> no tokens spent</td>
+</tr>
+<tr>
+<td>Nothing for &quot;the runner&quot; or &quot;the files behind this bug&quot;</td>
+<td>search the repository by hand</td>
+<td>📂 Find &amp; open: the agent names the files, and they open the same way</td>
+<td><strong style="font-size:1.6em">⏱</strong> no repo search · <strong style="font-size:1.05em">🎯</strong> the files come to you · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="speaking-instead-of-typing">14. Speaking instead of typing</h2>
+<p>Speaking and typing mix freely here: talk, type a term or a symbol, talk on — the microphone never stops for the keyboard.
+The reviewer of this document kept a guitar in their hands throughout.</p>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code's dictation: in the CLI's tap mode typing ends the recording until the prompt is sent or cleared; in hold mode one held Space per phrase; in VS Code, in our use, typing stops the microphone</td>
+<td>start the microphone again after every typed correction, hold a key for every phrase, or give up and type</td>
+<td>the microphone stays on while you type: speak, type a term or a symbol, speak on; each word lands at its place, never doubled, tagged as spoken or typed</td>
+<td><strong style="font-size:1.6em">⏱</strong> no restarting the microphone · <strong style="font-size:1.6em">🎯</strong> talk and type without a break · <strong style="font-size:1.05em">🧘</strong> each word where you put it</td>
+</tr>
+<tr>
+<td>The project's name and the git branch as recognition hints; no glossary of your own</td>
+<td>get &quot;Jason&quot; for <em>JSON</em> and &quot;secret&quot; for <em>seek</em>, every time</td>
+<td>a glossary of your terms and known mishearings corrects as you speak; type over a misheard word and the page offers to remember it; optional local Whisper takes the glossary as its prompt, and nothing leaves the PC</td>
+<td><strong style="font-size:1.05em">⏱</strong> no fixing the same word again · <strong style="font-size:1.05em">🎯</strong> fewer corrections mid-thought · <strong style="font-size:1.6em">🧘</strong> your terms come out right</td>
+</tr>
+<tr>
+<td>No documented sign that the agent is told which words were dictated</td>
+<td>send misheard words that the agent takes as typed instructions</td>
+<td>every character tagged as spoken or typed; the recognizer's second guesses travel as <code>maybe</code>; ✨ Fix corrects against the document, as a suggestion</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> misheard words read as misheard</td>
+</tr>
+<tr>
+<td>Ctrl+D or 🎤 into the prompt box, transcribed on Anthropic's servers</td>
+<td>dictate away from the passage they are talking about</td>
+<td>Ctrl+D, the same key, in any note or reply on the passage; the microphone follows you from box to box</td>
+<td><strong style="font-size:1.05em">⏱</strong> speak on the spot · <strong style="font-size:1.6em">🎯</strong> talk about what you see · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+<tr>
+<td>Czech among twenty languages</td>
+<td>dictate Czech with English terms, the hardest case for any recognizer, with nothing to teach it</td>
+<td>the glossary, the remembered corrections and two engines on one take, reconciled by the agent</td>
+<td><strong style="font-size:1.05em">⏱</strong> fewer retakes · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> Czech and English both understood</td>
+</tr>
+</tbody>
+</table>
+<h3 id="heard-and-meant">Heard, and meant</h3>
+<p>Real lines from the review of this document.
+The agent knew which words were spoken, had the recognizer's second guesses, and had the passage each note pointed at.</p>
+<table>
+<thead>
+<tr>
+<th>heard</th>
+<th>meant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AI just does work intern … respect the trans</td>
+<td>the AI works in turns … respect the turns</td>
+</tr>
+<tr>
+<td>how beaches have to find a way</td>
+<td>how we just have to find a way</td>
+</tr>
+<tr>
+<td>even this season Dev stand to stick to their old ways</td>
+<td>even seasoned devs tend to stick to their old ways</td>
+</tr>
+<tr>
+<td>when people will work through chath mando alone</td>
+<td>when people work through the chat window alone</td>
+</tr>
+<tr>
+<td>documents the same town maybe put in several places</td>
+<td>the same term may be put in several places</td>
+</tr>
+</tbody>
+</table>
+<h2 id="keys">15. Keys</h2>
+<p>This is where the click-by-click habit costs most, and where people notice it least.</p>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alt+Y, Alt+K, Ctrl+D, Ctrl+Shift+T, Ctrl+Alt+F, and Ctrl+N once a setting allows it</td>
+<td>get into the chat by key, then do the review by mouse: none of the documented keys comments on a passage, gives a verdict or answers a point</td>
+<td>a key for every frequent review action: Ctrl+Enter adds, Ctrl+Shift+Enter sends now, Alt+click picks a block, Alt+digit a label, Ctrl+Shift tapped the palette, Ctrl+D, Ctrl+Space, Alt+G, Esc closes the topmost thing</td>
+<td><strong style="font-size:1.6em">⏱</strong> a key per review action · <strong style="font-size:1.6em">🎯</strong> eyes on the text · <strong style="font-size:1.05em">🧘</strong> no hunting for buttons</td>
+</tr>
+<tr>
+<td><em>Quote</em> and <em>Side question</em> as buttons, a right-click menu and the Command Palette</td>
+<td>travel between keyboard and mouse: about 0.4 s each way, 1.1 s to point, 1.35 s to decide where (Keystroke-Level Model, Card, Moran and Newell 1980); hundreds of times a review, each pulling the eyes off the text</td>
+<td>the hand stays on the keys; the pointer is for selecting</td>
+<td><strong style="font-size:1.6em">⏱</strong> no hand trips · <strong style="font-size:1.6em">🎯</strong> no pointer hunts · <strong style="font-size:.7em;opacity:.25">🧘</strong></td>
+</tr>
+<tr>
+<td>Rebinding in the Keyboard Shortcuts editor; <code>keybindings.json</code> read in part</td>
+<td>rarely rebind: finding the command and a free key is a detour of its own</td>
+<td>ask the agent to rebind a key, for the PC, the repo, the session or the document; a collision shows as shadowed</td>
+<td><strong style="font-size:1.05em">⏱</strong> rebinding by asking · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> keys fit your hands</td>
+</tr>
+<tr>
+<td>Key hints in menus and the Command Palette</td>
+<td>learn only the few keys they happen to see</td>
+<td>one table binds every key and every hint reads from it, so a rebound key shows everywhere at once; ⚙ lists them all</td>
+<td><strong style="font-size:1.05em">⏱</strong> keys learnt as you go · <strong style="font-size:1.05em">🎯</strong> hints where you look · <strong style="font-size:1.05em">🧘</strong> hints never lie</td>
+</tr>
+<tr>
+<td>Shortcuts named after an English keyboard</td>
+<td>guess the key on another layout: the Czech digit row prints <code>ě š č ř ž ý á í é</code>, and Z and Y swap</td>
+<td>letters are matched by what the key prints, digits by their place</td>
+<td><strong style="font-size:1.05em">⏱</strong> the right key first time · <strong style="font-size:1.05em">🎯</strong> no layout guessing · <strong style="font-size:1.6em">🧘</strong> works on your keyboard</td>
+</tr>
+<tr>
+<td>Modes held down by a key — edit-md's own first design for stamping</td>
+<td>tire the hand: &quot;highly inconvenient&quot;</td>
+<td>modes are tapped: stamping runs until a tap on Alt or Esc; Alt+digit toggles a label off again</td>
+<td><strong style="font-size:1.05em">⏱</strong> no held keys · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> a rested hand</td>
+</tr>
+</tbody>
+</table>
+<h2 id="settings">16. Settings</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VS Code's settings, the extension's, Claude Code's <code>settings.json</code>, searched by name</td>
+<td>change only the settings they know exist and can name; live with the rest</td>
+<td>say what you want, in the chat or with ⚙ <em>Ask for a setting…</em>; the agent finds the setting and changes it</td>
+<td><strong style="font-size:1.6em">⏱</strong> no searching settings · <strong style="font-size:1.05em">🎯</strong> ask without leaving · <strong style="font-size:1.05em">🧘</strong> no names to know</td>
+</tr>
+<tr>
+<td>A settings page apart from the work</td>
+<td>leave the work to change it, then come back</td>
+<td>the open page shows the change at once: the control moves and flashes; every setting is described for you and the agent alike</td>
+<td><strong style="font-size:1.05em">⏱</strong> no settings detour · <strong style="font-size:1.6em">🎯</strong> stay in the work · <strong style="font-size:1.05em">🧘</strong> see the change happen</td>
+</tr>
+</tbody>
+</table>
+<h2 id="making-it-yours">17. Making it yours</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Extensions from a marketplace, configured as far as each allows</td>
+<td>adapt to the tool</td>
+<td>a label is a name, an icon and an instruction to the agent: rewrite one or add your own; labels, send buttons and file openers are JSON, yours or a repo's</td>
+<td><strong style="font-size:1.05em">⏱</strong> labels say what you mean · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> the tool fits you</td>
+</tr>
+<tr>
+<td>Forking an extension to change its behaviour</td>
+<td>never change it</td>
+<td>🎨 <em>Customize the page</em>: say it, and the agent edits copies of the page's files that a reinstall keeps; plain HTML, JavaScript and CSS, no build step</td>
+<td><strong style="font-size:1.6em">⏱</strong> a change by asking · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> changes survive updates</td>
+</tr>
+</tbody>
+</table>
+<h2 id="windows-and-sessions">18. Windows and sessions</h2>
+<table>
+<thead>
+<tr>
+<th>what the default offers</th>
+<th>what people end up doing</th>
+<th>how edit-md mitigates it</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The chat in a side pane of the VS Code window</td>
+<td>read long text in a side pane, or give the editor's width to the chat</td>
+<td>a browser window per session, in its own profile, never the everyday one; each document a tab in it</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:1.6em">🎯</strong> a full window for reading · <strong style="font-size:1.05em">🧘</strong> code and review apart</td>
+</tr>
+<tr>
+<td>Conversations in tabs, several at once</td>
+<td>tell the windows of several sessions and repos apart by reading them</td>
+<td>one window per session keeps its documents together; the microphone is allowed up front in that profile</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:1.05em">🎯</strong> one window per session · <strong style="font-size:1.05em">🧘</strong> no microphone prompt</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-strongman-review-counted">A strongman review, counted</h2>
+<p>The strongest case for today's way: a skilled developer who knows every shortcut, types fast, and fixes typos in the source by hand.
+Even done this fast, the strongman pays where seconds do not show: in focus, and in effort.
+Speed is their best ground; it hides the cost, it does not remove it.
+Numbers are Keystroke-Level Model estimates, generous to VS Code: a keystroke 0.2 s (a good typist), pointing 1.1 s, a click 0.2 s, a hand trip between keyboard and mouse 0.4 s, a mental step 1.35 s.
+What both sides share — reading, selecting, typing the comment itself — is left out; only the difference is counted.
+A screencast of both, timed, should replace these numbers.
+This review counts only the small moves; for the large lever, one sentence that moves a whole document, see <em>What one character moves</em> under part 7.</p>
+<p><strong>The review:</strong> a 160-line plan, eight sections and a ten-item checklist.
+The reviewer asks four questions, changes three sentences, removes one, inserts one, judges the ten checklist items (seven yes, three no), and asks where the plan assumes UTC.
+Then one revision round, and approval.</p>
+<table>
+<thead>
+<tr>
+<th>step</th>
+<th>VS Code, strongman</th>
+<th>edit-md</th>
+<th>what it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4 questions</td>
+<td>per question, selected in the source view so Claude sees it: hand to keys 0.4, Alt+Y 1.75, Enter 0.2, eyes and hand back to the document, refind the place 2.65 ≈ 5 s</td>
+<td>per question: hand to keys 0.4, Ctrl+Shift+Enter 1.95 ≈ 2.35 s; the document never moved</td>
+<td><strong style="font-size:1.05em">⏱</strong> ≈ 11 s · <strong style="font-size:1.6em">🎯</strong> no trip to the chat and back · <strong style="font-size:1.05em">🧘</strong> each answer by its question</td>
+</tr>
+<tr>
+<td>the 4 answers</td>
+<td>messages queue, so no waiting; each answer is read at the bottom of the chat, away from the document, and a queued question joins the running turn</td>
+<td>each answer lands under its note; you read on</td>
+<td><strong style="font-size:1.05em">⏱</strong> the trips to the chat and back · <strong style="font-size:1.6em">🎯</strong> read on while it answers · <strong style="font-size:1.05em">🧘</strong> one topic per turn</td>
+</tr>
+<tr>
+<td>10 verdicts</td>
+<td>a short handle per item typed in one prompt, 10 × (1.35 + 3.0) ≈ 44 s</td>
+<td>Alt+5, 7 clicks, Alt+6, 3 clicks, tap Alt ≈ 17 s</td>
+<td><strong style="font-size:1.6em">⏱</strong> ≈ 27 s · <strong style="font-size:1.05em">🎯</strong> no typing lists · <strong style="font-size:1.6em">🧘</strong> no numbering mistakes</td>
+</tr>
+<tr>
+<td>3 changes, 1 removal, 1 insertion</td>
+<td>typos fixed by hand: faster</td>
+<td>describe by label: comparable, slower for a typo</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.05em">🧘</strong> consistent through the document; a typo is faster by hand in VS Code</td>
+</tr>
+<tr>
+<td>where we assume UTC</td>
+<td>Ctrl+F misses the other wordings; asking gives 6 quotes, each Ctrl+F'd back ≈ 25 s</td>
+<td>🔍 Seek, then a click per hit ≈ 11 s</td>
+<td><strong style="font-size:1.05em">⏱</strong> ≈ 14 s · <strong style="font-size:1.05em">🎯</strong> hits shown in place · <strong style="font-size:1.6em">🧘</strong> the hits Ctrl+F missed</td>
+</tr>
+<tr>
+<td>round 2</td>
+<td>per-edit diffs of the source as they land, none asked for in Auto mode; or a git diff where a reflowed paragraph is all red; or re-read the plan</td>
+<td>changed blocks marked, listed with their old text</td>
+<td><strong style="font-size:1.6em">⏱</strong> minutes, on a real plan · <strong style="font-size:1.6em">🎯</strong> straight to what moved · <strong style="font-size:1.6em">🧘</strong> nothing re-read twice</td>
+</tr>
+<tr>
+<td>context</td>
+<td>each re-read of the plan costs its full length again; every question a session turn unless asked as an aside</td>
+<td>only notes and lines reach the agent; side questions go to separate runs</td>
+<td><strong style="font-size:.7em;opacity:.25">⏱</strong> · <strong style="font-size:.7em;opacity:.25">🎯</strong> · <strong style="font-size:1.6em">🧘</strong> the session's context kept for the work</td>
+</tr>
+</tbody>
+</table>
+<p>If the plan comes from plan mode, the strongman can comment on it inline instead, which is closer to edit-md — for that one file, with no answers under the comments, threads or next round described in the docs.</p>
+<p>What the table shows:</p>
+<ul>
+<li>Even at full speed, every trip to the chat is a distraction, however quick, and the expert works harder to go as fast; the seconds are the smallest part of the difference.</li>
+<li>Per question, keys alone save little — about 3 s.</li>
+<li>The large savings are the ones people do not count: finding your place again, going to the chat for every answer, re-reading after a revision, and context spent on copies.</li>
+<li>Where the reviewer gives many short verdicts, the stamp beats typing by more than two to one.</li>
+</ul>
+<h2 id="the-objection-when-i-write-it-by-hand-i-think-it-through">The objection: &quot;when I write it by hand, I think it through&quot;</h2>
+<p><strong>The strongest form of it</strong></p>
+<ul>
+<li>Writing is thinking: putting a thought into your own words exposes what you do not yet understand.</li>
+<li>What you produce yourself, you remember better than what you only read (the generation effect, Slamecka and Graf 1978).</li>
+<li>A tool that does the writing for you can let you approve what you never really thought about.</li>
+</ul>
+<p><strong>Where it goes wrong</strong></p>
+<ul>
+<li>The thinking is in <em>what</em> you write, not in the mechanics around it.</li>
+<li>Retyping a quote, finding a line number, pasting a passage, scrolling the chat for an answer: none of that is thinking about the matter.</li>
+<li>Those mechanics are what eat a review's time, and they pull the eyes and the mind off the text each time.</li>
+</ul>
+<p><strong>What edit-md keeps, and what it takes away</strong></p>
+<ul>
+<li>Every note is still yours, in your own words, typed or spoken: the part that makes you think stays.</li>
+<li>What goes is the transcription: the <em>where</em>, the quote, the paste, the scroll back.</li>
+<li>The matter stays still in front of you, rendered, with your notes and the answers beside it, not in a chat scrolling past.</li>
+<li>So the time saved goes into thinking: reading the passage again, questioning it, settling it.</li>
+<li>The thinking that matters most is choosing the pivot; the keystrokes that follow from it are not thinking, and the agent carries them (part 7).</li>
+<li>Working in the page slows you down where it should, and nowhere else.</li>
+</ul>
+<h2 id="what-already-exists-elsewhere">What already exists elsewhere</h2>
+<p>The need is not ours alone; others answer parts of it.</p>
+<ul>
+<li><strong>VS Code plan mode</strong> — inline comments on the plan document: the same idea, for the one file plan mode writes.</li>
+<li><strong>A feature request</strong> for those comments on any Markdown file (<a href="https://github.com/anthropics/claude-code/issues/82643">#82643</a>), open since 2026-07-30; [report] its thread lists workarounds.</li>
+<li><strong>The desktop app</strong> — comments on lines of a diff, submitted together; Claude answers with a new diff.</li>
+<li><strong>Artifacts</strong> — a page published to claude.ai, with comment threads that reach the session; it needs a claude.ai login, and the VS Code extension is not among its listed surfaces.</li>
+<li><strong>Plannotator</strong> — the closest, and the most mature: about 16k GitHub stars, Apache-2.0 or MIT, a local browser review for Claude Code, Codex, Copilot CLI, Gemini CLI and more.
+It annotates plans, any Markdown, HTML, folders, URLs and the agent's last message, and reviews code diffs and pull requests.
+It shows what changed between plan versions, does not keep Claude waiting, offers Vim-style keys, and shares plans by link or exports them to Obsidian, Bear and Notion.
+In our hands-on view its ergonomics are less polished, and its weight lies in breadth and sharing more than in working one document efficiently — a judgement from use, not a measurement.</li>
+<li>What none of them describes, as far as their docs go: an answer under a note while you read on, in one session that hears every thread; what changed since you last looked, across sessions; marks and seeks by the agent; who answers per note; spoken and typed words told apart, with a glossary; exact lines handed to the agent; paths opened by rule with no model.</li>
+</ul>
+<h2 id="where-vs-code-still-wins">Where VS Code still wins</h2>
+<ul>
+<li>The code is right there: go to definition, search across the repo, the terminal, git.</li>
+<li>You can type into the file yourself; edit-md has no direct editing, and a typo goes through the agent.</li>
+<li>Plan comments are built in, with nothing to install, for the plan.</li>
+<li>It runs on every OS; edit-md is tested on Windows only — it is a showcase of how far a review gets when ergonomics are pushed all the way, not yet a product for every platform.</li>
+<li>For changes to code, the editor's own diff and review are the right tool; edit-md is for documents.</li>
+</ul>
+<h2 id="questions-to-ask-yourself">Questions to ask yourself</h2>
+<p>The parts no comparison can tell you:</p>
+<ul>
+<li>Which actions in a VS Code review still make you reach for the mouse, and how often per review?</li>
+<li>Where do you lose your place most: switching between editor and chat, after an answer, after a revision?</li>
+<li>Which small questions do you skip asking because a chat turn costs too much, or clutters the session?</li>
+<li>After a revision, do you re-read the whole document, or trust the summary?</li>
+<li>Which hotkeys changed your speed the most once they became habit, here or anywhere?</li>
+<li>What did the click-by-click way feel like at the time, and when did you notice what it cost?</li>
+<li>How many reviews a day, and how long is a typical one?</li>
+</ul>
+<h2 id="also-shipped-smaller">Also shipped, smaller</h2>
+<ul>
+<li>The left pane's outline tracks the scroll and counts notes per section; categories filter it; both panes resize.</li>
+<li>The right pane orders notes by document, newest, last edited or last active; <em>Compact</em> shows one line each; <em>Replies</em> only the answered ones.</li>
+<li>The comment box docks low in the document column, lifts the selection above itself, and moves and resizes, remembered per document, session or PC.</li>
+<li>The top bar shows when the file was saved, so two tabs of one document tell which is newer.</li>
+<li>A file changed on disk by something else is flagged to the agent, which then finds the place by quote.</li>
+</ul>
+<h2 id="try-it-then-judge">Try it, then judge</h2>
+<ul>
+<li>Everything above is an argument; the experience is not in it.</li>
+<li>Have your agent install it: point Claude Code at <a href="https://github.com/mrJC0/lalamo-mado">https://github.com/mrJC0/lalamo-mado</a> and ask it to follow <code>onboarding/README.md</code>, the installer guide written for the agent.</li>
+<li>Then run <code>/edit-md tour</code>: a few minutes of overview, then hands-on pages on copies that touch none of your files.</li>
+<li>Then review one real plan of yours in it.</li>
+<li>Judge it by how the review felt, not by what you expected it to be.</li>
+<li>Still not convinced? Take one thing you do with the agent every day, and ask it to build you a small piece of interface for it: a page, a button, a key.</li>
+<li>Underneath, the agent is a command line; whatever stands between you and it is yours to shape, and the agent will build it with you.</li>
+<li>edit-md is one such piece, pushed far; yours can start much smaller.</li>
+</ul>
+<p>This document was made that way: eleven review rounds, by a reviewer holding a guitar and playing it between notes.
+The strumming hand went to the mouse now and then; everything else was spoken.
+The transcripts came through rough, and every note was still read right.<a id="fnref:1" href="#fn:1" class="footnote-ref"><sup>1</sup></a></p>
+<p>edit-md is a showcase: how far one review gets when ergonomics are pushed properly — every key, every pointer trip, every lost place taken seriously.</p>
+<div class="footnotes">
+<hr />
+<ol>
+<li id="fn:1">
+<p><strong>This review, in numbers</strong> — counted from the server's event log, the session's transcript and the document itself.</p>
+<p><strong>What you put in</strong></p>
+<ul>
+<li><strong>In the page:</strong> 36 notes, 1,328 words; 1,235 of them spoken and 93 typed — 93 % by voice.</li>
+<li><strong>In the chat:</strong> 19 messages, 595 words; whether those were typed or dictated, the chat does not record.</li>
+<li><strong>To start it:</strong> the first draft, 4,042 words, came from 261 words of yours — the opening request and two messages sent while it was being written; about 15 words of draft for each of them.</li>
+</ul>
+<p><strong>What it became</strong></p>
+<ul>
+<li><strong>The document now:</strong> 8,131 words of prose — about 4 words standing for each word you put in, page and chat together.</li>
+<li><strong>What the agent wrote to get there:</strong> about 24,800 words over 32 writes, edits and scripts — three words written for every one that stands; the rest was rewritten or dropped on the way. An estimate: the text of each script is counted, its code is not.</li>
+<li><strong>What the page marked as changed:</strong> 637 blocks across the rounds, each one shown to you instead of re-read.</li>
+</ul>
+<p><strong>Round by round</strong></p>
+<table>
+<thead>
+<tr>
+<th>round</th>
+<th>your notes</th>
+<th>your words</th>
+<th>blocks marked changed when the next round opened</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>5</td>
+<td>243</td>
+<td>140, and 75 more from the docs check within the round</td>
+</tr>
+<tr>
+<td>2</td>
+<td>3</td>
+<td>45</td>
+<td>131</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2</td>
+<td>29</td>
+<td>98</td>
+</tr>
+<tr>
+<td>4</td>
+<td>2</td>
+<td>105</td>
+<td>102</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2</td>
+<td>80</td>
+<td>15, part 2b, from a note sent through the chat while the page was down</td>
+</tr>
+<tr>
+<td>6</td>
+<td>3</td>
+<td>74</td>
+<td>9</td>
+</tr>
+<tr>
+<td>7</td>
+<td>1</td>
+<td>90</td>
+<td>3</td>
+</tr>
+<tr>
+<td>8</td>
+<td>4</td>
+<td>84</td>
+<td>8</td>
+</tr>
+<tr>
+<td>9</td>
+<td>7</td>
+<td>247</td>
+<td>32</td>
+</tr>
+<tr>
+<td>10</td>
+<td>3</td>
+<td>81</td>
+<td>5</td>
+</tr>
+<tr>
+<td>11</td>
+<td>2</td>
+<td>51</td>
+<td>10</td>
+</tr>
+<tr>
+<td>12</td>
+<td>1</td>
+<td>80</td>
+<td>9</td>
+</tr>
+<tr>
+<td>13</td>
+<td>1</td>
+<td>119</td>
+<td>this footnote</td>
+</tr>
+<tr>
+<td><strong>all</strong></td>
+<td><strong>36</strong></td>
+<td><strong>1,328</strong></td>
+<td><strong>637</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Time</strong></p>
+<ul>
+<li>A little over three hours of session; 2 h 46 min in the review page, 13:26 to 16:12, about 40 minutes of which went to finding and fixing a bug in the page itself.</li>
+<li>The 1,235 spoken words take about 8 minutes at a conversational 150 words a minute. The page does not yet record how long the microphone was on, so this is an estimate — to measure later.</li>
+</ul>
+<p><strong>Against the alternatives</strong></p>
+<ul>
+<li><strong>Typing the document word for word by hand:</strong> about 2 h 36 min at 52 words a minute, the average over 168,000 typists (Dhakal et al. 2018), or 1 h 42 min at a fast 80 — transcription alone, with no composing, no research and no checking.</li>
+<li><strong>Driving it through the chat, with attention counted as free:</strong> your 1,900 words typed, plus some ten words naming the place for each of the 36 notes — about 44 minutes of typing, against 8 of talking.</li>
+<li><strong>Left out on purpose:</strong> reading each answer at the bottom of the chat, finding the place again, and re-reading after every revision — the costs this document argues are the real ones.</li>
+</ul>
+<p><a href="#fnref:1" class="footnote-back-ref">&#8617;</a></p>
+</li>
+</ol>
+</div>
+
+<p class="source">Rendered from <a href="https://github.com/mrJC0/lalamo-mado/blob/main/docs/today-in-vs-code.md">docs/today-in-vs-code.md</a>, which you can also review in edit-md itself.</p>
+</main>
+</body>
+</html>
