@@ -4,6 +4,9 @@ export const docId = decodeURIComponent(location.pathname.split("/")[2] ?? "");
 
 const jsonHeaders = { "content-type": "application/json" };
 
+// A lone half of a surrogate pair, from a draft saved before anchors stopped cutting emoji in two, would make the server refuse the whole body.
+const jsonBody = (value) => JSON.stringify(value, (key, field) => (typeof field === "string" ? field.toWellFormed() : field));
+
 // Marks this page's polls as a real tab; stray pollers without it never count as one.
 const tabId = crypto.randomUUID?.() ?? String(Math.random()).slice(2);
 
@@ -39,7 +42,7 @@ export async function fetchGlossary() {
 
 /** `layer` is "repo" or "user"; answers with the glossary as it now stands. */
 export async function rememberMishearing(heard, meant, layer) {
-  const response = await fetch(`/api/docs/${docId}/glossary`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ heard, meant, layer }) });
+  const response = await fetch(`/api/docs/${docId}/glossary`, { method: "POST", headers: jsonHeaders, body: jsonBody({ heard, meant, layer }) });
   const answer = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(answer.error ?? `The server did not remember it (${response.status}).`);
   return answer;
@@ -47,7 +50,7 @@ export async function rememberMishearing(heard, meant, layer) {
 
 /** @param target a link as the document writes it; null for the document itself. @param reveal Ctrl+click or Shift+click: shown selected in its folder instead. */
 export async function openPath(target, linkText, reveal = false) {
-  const response = await fetch(`/api/docs/${docId}/open-path`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ target, linkText, reveal }) });
+  const response = await fetch(`/api/docs/${docId}/open-path`, { method: "POST", headers: jsonHeaders, body: jsonBody({ target, linkText, reveal }) });
   const answer = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(answer.error ?? `The server did not open it (${response.status}).`);
   return answer;
@@ -58,7 +61,7 @@ export const cancelRun = (threadId) => fetch(`/api/docs/${docId}/runs/${encodeUR
 export const reloadDocument = () => fetch(`/api/docs/${docId}/reload`, { method: "POST" });
 
 export async function postEvent(event) {
-  const response = await fetch(`/api/docs/${docId}/events`, { method: "POST", headers: jsonHeaders, body: JSON.stringify(event) });
+  const response = await fetch(`/api/docs/${docId}/events`, { method: "POST", headers: jsonHeaders, body: jsonBody(event) });
   if (!response.ok) throw new Error(`The server refused the event (${response.status}).`);
   return response.json();
 }

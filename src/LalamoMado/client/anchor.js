@@ -54,12 +54,20 @@ export class TextIndex {
   }
 }
 
+// A context cut through an emoji keeps half its surrogate pair, which the server's JSON parser refuses.
+const isLowSurrogate = (text, at) => /[\uDC00-\uDFFF]/.test(text[at] ?? "");
+const isHighSurrogate = (text, at) => /[\uD800-\uDBFF]/.test(text[at] ?? "");
+
 export function describe(index, start, end) {
   const { text } = index;
+  let prefixStart = Math.max(0, start - CONTEXT);
+  if (prefixStart > 0 && isLowSurrogate(text, prefixStart)) prefixStart--;
+  let suffixEnd = Math.min(text.length, end + CONTEXT);
+  if (suffixEnd < text.length && isHighSurrogate(text, suffixEnd - 1)) suffixEnd++;
   return {
     quote: text.slice(start, end),
-    prefix: text.slice(Math.max(0, start - CONTEXT), start),
-    suffix: text.slice(end, end + CONTEXT),
+    prefix: text.slice(prefixStart, start),
+    suffix: text.slice(end, suffixEnd),
     startHint: start,
   };
 }
