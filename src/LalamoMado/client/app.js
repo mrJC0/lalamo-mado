@@ -9,7 +9,7 @@ import { placePopup, keepPopupBox, resetPopupBox, keepSelectionInView, closePlac
 import { bindSettings, showChangedByAgent } from "./settings.js";
 import { altOnly, blockAt, enclosingBlock } from "./blocks.js";
 import { bindMic, canDictate, keptForLocal, localTranscriptOf, onBoxOpened, stopDictation, noteInserted } from "./mic.js";
-import { bindHotkeys, keyOf, onHotkeysChange, pressed, rebuildHotkeys } from "./hotkeys.js";
+import { bindHotkeys, keyOf, onHotkeysChange, pressed, rebuildHotkeys, withKey } from "./hotkeys.js";
 import { armedLabel, bindStamps, closePalette, dropPick, syncStamping, stamping } from "./stamp.js";
 import { createSendRow, setSendButtons } from "./sendrow.js";
 import { bindSkillPicker, closeSkillPicker, loadSkills, skillsNamedIn } from "./skills.js";
@@ -88,8 +88,10 @@ const state = {
 
 await loadPreferences();
 bindHotkeys();
+const nameGeneralKey = () => (ui.general.title = withKey("A comment on the document as a whole", "comment.general"));
 onHotkeysChange(() => {
   namePopupKeys();
+  nameGeneralKey();
   if (state.draft) renderDraftChips();
 });
 restorePaneWidths();
@@ -1189,9 +1191,14 @@ onPreferenceChange("links.paths", (on) => {
   reindex();
 });
 ui.seek.addEventListener("click", () => openPopover({ scope: "general", anchor: null, range: null, labels: ["seek"], text: "" }));
-ui.general.addEventListener("click", () =>
-  openPopover({ scope: "general", anchor: null, range: null, labels: defaultLabels("general"), text: "" }),
-);
+const openGeneral = () => openPopover({ scope: "general", anchor: null, range: null, labels: defaultLabels("general"), text: "" });
+ui.general.addEventListener("click", openGeneral);
+document.addEventListener("keydown", (event) => {
+  if (!pressed(event, "comment.general")) return;
+  event.preventDefault();
+  openGeneral();
+});
+nameGeneralKey();
 ui.submit.addEventListener("click", () => submit(state.annotations.length ? "apply-review" : "approve"));
 ui.applySilent.addEventListener("click", () => submit("apply-silent"));
 ui.sendDrafts.addEventListener("click", sendDrafts);

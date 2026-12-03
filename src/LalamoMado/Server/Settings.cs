@@ -116,6 +116,7 @@ public static class SettingsRegistry
     [
         Hotkey("comment.add", "Add the comment; in the thread panel, send the follow-up", "Ctrl+Enter"),
         Hotkey("comment.sendNow", "Send the comment to the agent now", "Ctrl+Shift+Enter"),
+        Hotkey("comment.general", "Open a comment on the whole document, as + General does", "Alt+G"),
         Hotkey("dictation.toggle", "Start or stop dictating", "Ctrl+D"),
         Hotkey("skills.open", "Open the skill picker in a comment", "Ctrl+Space"),
         Hotkey("stamp.palette", "Open the label palette; twice, stamp with the last label again", "Ctrl+Shift tapped", KeyForms.ComboOrTap),
