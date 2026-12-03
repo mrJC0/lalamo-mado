@@ -108,27 +108,21 @@ Much of today's searching is for things nobody needed to search for: they were t
 
 ## 2b. Pointing, in depth: what exact targeting gains over naming it in the chat
 In the chat you *name* a place: "the retention part", "where it says export".
-In edit-md you *point* at it, and the note carries the place itself: the quote, the exact file lines, the character offsets, and whether the match was exact.
-Naming asks the agent to find the place; pointing hands it over.
-The difference matters most where it is least visible: in a long document the agent has not read whole.
+In edit-md you *point* at it: the note carries the quote, the exact file lines and offsets, and whether the match was exact.
+What that buys is an unambiguous reference, not a fence: the agent knows exactly where your note starts, and still carries the change wherever it applies, across the document or the repository.
+To the agent, a pointed note reads as if you had said all of it: which passage, which words, where in the file — words you never had to speak or type.
 
 | what the default offers | what people end up doing | how edit-md mitigates it | what it buys |
 |---|---|---|---|
-| Naming a place in words: "the retention part", "where it says export" | leave the agent to find it: a search, a read, a pick among the hits | the note carries the exact lines and offsets; the agent reads those lines and nothing else | ⏱⏱ no search turn · 🧘 the agent starts where you are |
-| One term used in several places, in different senses | ask "change export to sync", and have it changed in places they never meant, or in the wrong one only | the change is bound to the one occurrence selected; the others stay untouched | 🧘🧘 only what you pointed at changes |
-| An agent that has not read the whole document, and edits by matching text | have it change passages it never read in context, and they never saw, because the words matched | it edits where it was pointed, and reads around that spot when it needs the context | 🧘🧘 no edits outside what you read |
-| The agent's own Edit tool, whose old text must be unique in the file unless it replaces every occurrence | have the agent widen the text until it is unique, or replace them all — a choice made without them | the lines and offsets make the target unique before the agent reads a word | ⏱ no widening round trips · 🧘🧘 no blind replace-all |
+| Naming a place in words: "the retention part", "where it says export" | leave the agent to find it: a search, a read, a pick among the hits | the note carries the exact lines and offsets; the agent starts there | ⏱⏱ no search turn · 🧘 the agent starts where you are |
+| A term used in several places, in different senses; an Edit tool that needs its old text unique, or replaces every occurrence | say "change export to sync", and leave the agent to guess which one was meant, or to replace them all | the note names the occurrence meant; any other changes because the note implies it, not because the words matched | ⏱ no widening round trips · 🧘🧘 no guessing which one you meant |
 | One sentence carrying both the where and the what | have the agent split the place from the instruction, sometimes wrongly: "move the note under retention" — which note, and under which? | the where is the anchor; the what is the label and the text: separate fields, nothing to parse | 🧘 no misread requests |
 | The where dictated along with the what | have the place go through speech recognition too: "the secret results section" | the place is selected, never spoken: a misheard word can blur the instruction, never the location | ⏱ say only what changes · 🎯 eyes stay on the spot · 🧘🧘 the place is never misheard |
 | Places with no good name: a table row, a diagram label, a line of front matter, the point between two sentences | describe them: "the third row of the second table", "after the sentence about badges" | Alt+click the row, select the diagram label, mark an insert point at an exact offset | ⏱⏱ no describing structure · 🎯 pointing, not describing · 🧘 exact even without words |
 | A file that changed since they read it: the agent's own edit, another run's, a colleague's | point by a name that now matches something else, or nothing | the note carries the quote as well as the lines; when the file changed, the agent finds the place by quote, and `exact: false` says when only the block could be placed | 🧘🧘 a stale reference flagged, not guessed |
-| Checking that the right place changed | read the agent's summary, or the whole document again | the next round marks exactly the blocks that changed, so a change outside what you pointed at stands out | ⏱⏱ no re-reading to verify · 🎯 straight to the changes · 🧘🧘 every stray edit visible |
-| The agent reading the whole file to be sure which place was meant | pay for the whole file on every read, since 2.1.317 | it reads only the lines a note points at | ⏱ shorter turns · 🧘 context kept for the work |
 | The agent naming a place back: "see the part on retries" | go and look for it | marks put the agent's pointer on the exact span in the page, and its answer sits under your note | ⏱⏱ no looking for it · 🎯🎯 the place is lit · 🧘 both sides point the same way |
 
-In short: a name is a search the agent runs on your behalf, and every search can land somewhere else.
-An agent that has not read the whole document cannot know where else the words occur, nor what they mean there.
-Pointing removes the search: the reviewer's intent arrives with its place attached, and the edit stays inside it.
+The change still spreads where it should; part 8 shows where it went: the next round marks every block it touched, the pointed spot and everything reached from it.
 
 ## 3. Asking mid-read, and where the answer lands
 | what the default offers | what people end up doing | how edit-md mitigates it | what it buys |
@@ -167,7 +161,7 @@ Pointing removes the search: the reviewer's intent arrives with its place attach
 ## 7. Asking for changes
 | what the default offers | what people end up doing | how edit-md mitigates it | what it buys |
 |---|---|---|---|
-| The editor: change a large text by typing and deleting, a character at a time | rework by hand everything that follows from one changed decision, and miss some of it | move the pivot in one sentence — *retention is 30 days, not 90* — and the agent carries every implication through the document; the next round marks each place it touched | ⏱⏱ one sentence instead of an hour · 🎯🎯 think about the pivot, not the keystrokes · 🧘🧘 no implication missed, every one shown |
+| The editor: change a large text by typing and deleting, a character at a time | rework by hand everything that follows from one changed decision, and miss some of it | move the pivot in one sentence — *retention is 30 days, not 90* — and the agent carries every implication through the document, and across the repository where it reaches; the next round marks each place it touched | ⏱⏱ one sentence instead of an hour · 🎯🎯 think about the pivot, not the keystrokes · 🧘🧘 no implication missed, every one shown |
 | The prompt box | describe where, what goes and what comes; for a removal the *where* is all of it | ✏️ Change takes the selection and the new wording; 🗑️ Remove needs no text; ➕ Insert marks a point | ⏱⏱ the where comes free · 🎯 no describing places |
 | The source editor | fix a typo by hand, fast; keep a change consistent through the document by hand, slowly | the agent carries a change through the whole document; a typo is still faster by hand | ⏱ consistent edits done for you · 🧘 no spot missed |
 | A request phrased anew each time | ask for the same kind of change in different words, and get different results | each label is a plain instruction, shown on hover, which you can rewrite | 🧘 same request, same result |
@@ -207,6 +201,16 @@ The desktop app does better than VS Code here: you comment on lines of a diff, s
 | Ctrl+F | miss the same idea in other words | 🔍 Seek: describe what you want to see, as to a colleague, and every place found is highlighted as one set | ⏱ one ask finds all · 🎯 hits shown in place · 🧘 meaning, not strings |
 | Asking the agent "where do we assume X?" | get quotes in the chat, then Ctrl+F each one back | each hit is one click away in the left pane; several seeks live side by side | ⏱⏱ no Ctrl+F per quote · 🎯🎯 a click per hit |
 
+## 10b. Reading what others send you
+Writing a document and getting through one someone else sent are different jobs.
+With AI, people will send each other more of their own production than ever, and moving through it efficiently matters more than ever.
+
+| what the default offers | what people end up doing | how edit-md mitigates it | what it buys |
+|---|---|---|---|
+| One chat to ask about a document someone sent | run the gauntlet: paste it, ask, read the answer at the bottom, ask again, while the document itself is out of sight | the document stays open and still; each question is a thread on its passage | ⏱ no pasting · 🎯🎯 the document in view · 🧘 every answer by its passage |
+| Summary files the agent writes on request | collect a summary here and a list of risks there, each a file of its own, apart from the original | each standpoint is a 🔍 Seek set on the one document — risks, decisions, claims to check — listed in the left pane | ⏱⏱ one place for all of it · 🎯🎯 the original in view · 🧘 nothing scattered |
+| One reading at a time | read it again for every question they bring to it | tick a set on or off to read the document through that standpoint, and switch between them | ⏱⏱ one read, several standpoints · 🎯 switch with a click · 🧘 each view kept |
+
 ## 11. Keeping the session's context clean
 | what the default offers | what people end up doing | how edit-md mitigates it | what it buys |
 |---|---|---|---|
@@ -219,6 +223,7 @@ The desktop app does better than VS Code here: you comment on lines of a diff, s
 | what the default offers | what people end up doing | how edit-md mitigates it | what it buys |
 |---|---|---|---|
 | `/skill-name` in the prompt box | leave the document to name a skill | Ctrl+Space in any note: the repo's skills and your own, a search, each one's description | ⏱ names from a list · 🎯🎯 never leave the note |
+| One list of skills, searched by name | search and remember names; the more skills, the more confusion | the picker splits the repo's skills from your own and shows each one's description; and the page is yours: ask for groups of your own, or favourites shown first | ⏱ fewer lookups · 🧘🧘 a list shaped the way you think |
 | A skill whose front matter says `disable-model-invocation: true` — an invisible switch: only you can start it, by typing `/name`; Claude never sees it, and Claude Code blocks it if Claude tries; no surface documents a mark for it | ask for it in words, and the agent cannot even see that the skill exists; after a compaction, type `/name` again without knowing why | ❗ marks such a skill in the picker until the session has run it; the agent says it cannot start it, and asks you to type it in the chat once | 🧘🧘 the switch made visible |
 
 ## 13. Opening what the document names
