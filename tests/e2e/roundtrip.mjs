@@ -1261,6 +1261,78 @@ try {
   await boomPage.close();
   check("a page error shows as one, amber and named, not as an unreachable server");
 
+  // Plan 25: 📋 follows the selection, Ctrl+C by ⚙, the theme switch.
+  const selectionMd = join(fastDir, "selection.md");
+  writeFileSync(selectionMd, "# Selection\n\nThe export runs **nightly** on the replica.\n\n- Drop the FTP upload.\n- Keep the XML export.\n\n```mermaid\ngraph TD\n  A[Start] --> B[End]\n```\n");
+  const selectionDoc = cli(["open", selectionMd, "--no-browser"]);
+  const selectionPage = await browser.newPage(selectionDoc.url);
+  await selectionPage.waitFor(`document.querySelector("#doc h1")?.textContent === "Selection" && document.querySelector("#doc pre.mermaid svg")`, "the selection document, its diagram drawn");
+  await selectionPage.eval(pageHelpers);
+  await selectionPage.eval(`navigator.clipboard.write = async (items) => { window.__copied = Object.fromEntries(await Promise.all(items[0].types.map(async (type) => [type, await (await items[0].getType(type)).text()]))); }`);
+  const copyNow = async () => {
+    await selectionPage.eval(`window.__copied = null; document.querySelector("#copy-doc").click()`);
+    await selectionPage.waitFor(`window.__copied`, "the clipboard written");
+    return selectionPage.eval(`window.__copied`);
+  };
+  const copyMarked = () => selectionPage.eval(`document.querySelector("#copy-doc").classList.contains("selection")`);
+  const cancelSelectionPopup = () => selectionPage.eval(`document.querySelector('#popover [data-act="cancel"]').click()`);
+  assert.equal(await copyMarked(), false, "nothing selected: 📋 is plain");
+  assert.equal((await copyNow())["text/plain"], readFileSync(selectionMd, "utf8"), "and copies the document");
+  await selectionPage.eval(`__select("export runs")`);
+  await selectionPage.waitFor(`document.querySelector("#copy-doc").classList.contains("selection")`, "📋 marked for the selection");
+  assert.match(await selectionPage.eval(`document.querySelector("#copy-doc").title`), /^Copy the selection/, "its hover says so");
+  assert.deepEqual(await copyNow(), { "text/html": "export runs", "text/plain": "export runs" }, "a phrase copies as itself, rich and Markdown");
+  await cancelSelectionPopup();
+  await selectionPage.waitFor(`!document.querySelector("#copy-doc").classList.contains("selection")`, "the popup closed, 📋 back on the document");
+  await selectionPage.eval(`__select("export runs nigh")`);
+  assert.equal((await copyNow())["text/plain"], "export runs **nightly**", "half a bold word brings the whole bold");
+  assert.match(await selectionPage.eval(`__text("#banner")`), /widened/, "and the toast says it widened");
+  await cancelSelectionPopup();
+  await selectionPage.eval(`(() => {
+    const items = document.querySelectorAll("#doc li"), range = document.createRange();
+    range.setStart(items[0].firstChild, 9);
+    range.setEnd(items[1].firstChild, 4);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    document.querySelector("#doc").dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  })()`);
+  assert.equal((await copyNow())["text/plain"], "- Drop the FTP upload.\n- Keep the XML export.", "across list items, the whole lines with their markers");
+  await cancelSelectionPopup();
+  await selectionPage.eval(`(() => { document.querySelector("#general").click(); const box = document.querySelector("#popover textarea"); box.value = "a note"; box.select(); document.dispatchEvent(new Event("selectionchange")); })()`);
+  await sleep(200);
+  assert.equal(await copyMarked(), false, "a selection in the comment box leaves 📋 on the document");
+  await cancelSelectionPopup();
+  check("📋 follows the selection: the document, or a phrase as itself, half a bold word widened to the bold, list items with their markers; marked while a span is selected");
+
+  await selectionPage.eval(`__select("export runs")`);
+  const ctrlC = `(() => { const data = new DataTransfer(); document.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true })); return data.getData("text/plain"); })()`;
+  await selectionPage.eval(`window.__copied = null`);
+  assert.equal(await selectionPage.eval(ctrlC), "export runs", "Ctrl+C copies the text as shown, by default");
+  assert.equal(await selectionPage.eval(`window.__copied`), null);
+  cli(["settings", selectionDoc.docId, "--set", "copy.ctrlC=rich", "--scope", "document"]);
+  await sleep(500);
+  assert.equal(await selectionPage.eval(ctrlC), "", "by ⚙ the event is left to 📋's copy");
+  await selectionPage.waitFor(`window.__copied`, "the rich copy");
+  assert.deepEqual(await selectionPage.eval(`window.__copied`), { "text/html": "export runs", "text/plain": "export runs" });
+  cli(["settings", selectionDoc.docId, "--unset", "copy.ctrlC", "--scope", "document"]);
+  await cancelSelectionPopup();
+  check("Ctrl+C copies the text as shown, or by ⚙ as 📋 does");
+
+  await selectionPage.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+  await selectionPage.waitFor(`getComputedStyle(document.body).backgroundColor === "rgb(251, 251, 250)" && (document.querySelector("#doc pre.mermaid svg style")?.textContent ?? "").toLowerCase().includes("#ececff")`, "a light system: light colours, and the diagram drawn again light");
+  cli(["settings", selectionDoc.docId, "--set", "look.theme=dark", "--scope", "document"]);
+  await selectionPage.waitFor(`document.documentElement.dataset.theme === "dark" && getComputedStyle(document.body).backgroundColor === "rgb(22, 22, 24)"`, "⚙ dark on a light system");
+  await selectionPage.waitFor(`(document.querySelector("#doc pre.mermaid svg style")?.textContent ?? "").length > 0 && !document.querySelector("#doc pre.mermaid svg style").textContent.toLowerCase().includes("#ececff")`, "the diagram drawn again, dark");
+  await selectionPage.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+  cli(["settings", selectionDoc.docId, "--set", "look.theme=light", "--scope", "document"]);
+  await selectionPage.waitFor(`getComputedStyle(document.body).backgroundColor === "rgb(251, 251, 250)"`, "⚙ light on a dark system");
+  cli(["settings", selectionDoc.docId, "--unset", "look.theme", "--scope", "document"]);
+  await selectionPage.waitFor(`!document.documentElement.dataset.theme && getComputedStyle(document.body).backgroundColor === "rgb(22, 22, 24)"`, "following the system again");
+  await selectionPage.send("Emulation.setEmulatedMedia", { features: [] });
+  assert.deepEqual(selectionPage.errors, [], `page errors: ${selectionPage.errors.join("\n")}`);
+  await selectionPage.close();
+  check("the theme: ⚙ dark on a light system, light on a dark one, the system's otherwise; a diagram is drawn again in it, and when the system changes");
+
   const dictate = (...guesses) => `(async () => {
     __fakeMic();
     __select("Watch the error dashboard", 0);

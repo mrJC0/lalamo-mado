@@ -54,9 +54,9 @@ public static partial class BlockDiff
         var stretch = before[oldStart..oldEnd];
         var source = after[..newStart] + stretch + after[newEnd..];
         var (restoredStart, restoredEnd) = undone.OldTo > undone.OldFrom
-            ? LineSpan(source, newStart + old[undone.OldFrom].Start - oldStart, newStart + old[undone.OldTo - 1].End - oldStart)
+            ? SourceLines.Around(source, newStart + old[undone.OldFrom].Start - oldStart, newStart + old[undone.OldTo - 1].End - oldStart)
             : (newStart + stretch.Length - stretch.TrimStart().Length, newStart + stretch.Length - stretch.TrimStart().Length);
-        var (takenStart, takenEnd) = undone.NewTo > undone.NewFrom ? LineSpan(after, now[undone.NewFrom].Start, now[undone.NewTo - 1].End) : (0, 0);
+        var (takenStart, takenEnd) = undone.NewTo > undone.NewFrom ? SourceLines.Around(after, now[undone.NewFrom].Start, now[undone.NewTo - 1].End) : (0, 0);
         return new(source, restoredStart, restoredEnd, source[restoredStart..restoredEnd].Trim(), after[takenStart..takenEnd].Trim());
     }
 
@@ -222,14 +222,8 @@ public static partial class BlockDiff
     // A row's span leaves out its outer pipes, but the old text should read as the row did.
     static string WholeLines(string source, int start, int end)
     {
-        var (lineStart, lineEnd) = LineSpan(source, start, end);
+        var (lineStart, lineEnd) = SourceLines.Around(source, start, end);
         return source[lineStart..lineEnd];
-    }
-
-    static (int Start, int End) LineSpan(string source, int start, int end)
-    {
-        var lineEnd = source.IndexOf('\n', end);
-        return (start == 0 ? 0 : source.LastIndexOf('\n', start - 1) + 1, lineEnd < 0 ? source.Length : lineEnd);
     }
 
     static bool InTable(Block block)

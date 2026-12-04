@@ -92,6 +92,13 @@ public sealed record UndoRequest(int Index, string Hash);
 
 public sealed class UndoRefusal(string message) : Exception(message);
 
+/// <param name="Scope"><c>span</c> or <c>block</c>, as an annotation's.</param>
+public sealed record SourceOfRequest(ClientAnchor Anchor, string Scope);
+
+/// <param name="Lines">1-based, as an annotation's.</param>
+/// <param name="Widened">The Markdown covers more than was selected: the whole of markup the selection cut through, or whole lines across blocks.</param>
+public sealed record SelectionSource(string Markdown, string Lines, bool Widened);
+
 public sealed record ClientAnchor(string Quote, string Prefix, string Suffix, int StartHint, int? SrcStart, int? SrcEnd);
 
 /// <param name="Labels">Every label the reviewer picked; <paramref name="Label"/> is the first.</param>

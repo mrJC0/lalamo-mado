@@ -114,6 +114,9 @@ public static class ReviewServer
         api.MapGet("/docs/{docId}/source", (string docId, DocumentRegistry registry) =>
             registry.Find(docId) is { } d ? Results.Text(d.Source, "text/plain; charset=utf-8") : Results.NotFound());
 
+        api.MapPost("/docs/{docId}/source-of", (string docId, SourceOfRequest request, DocumentRegistry registry) =>
+            registry.Find(docId) is { } d ? Results.Ok(d.SourceOf(request.Anchor, request.Scope)) : Results.NotFound());
+
         api.MapGet("/docs/{docId}/labels", (string docId, DocumentRegistry registry, CommentLabels labels) =>
             registry.Find(docId) is { } d ? Results.Ok(labels.For(d.Path, d.SessionLabels)) : Results.NotFound());
 

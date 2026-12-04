@@ -175,6 +175,19 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
         return request.Heading is { } heading ? new(0, heading, Heading: heading) : new(0, $"the thread {request.Thread}", Thread: request.Thread);
     }
 
+    /// <summary>📋 on a selection: its Markdown as <see cref="SelectionMarkdown"/> widens it; a picked block, or a quote not found, as whole lines.</summary>
+    public SelectionSource SourceOf(ClientAnchor anchor, string scope)
+    {
+        var (blockStart, blockEnd) = (anchor.SrcStart ?? 0, anchor.SrcEnd ?? source.Length);
+        var picked = scope == AnnotationScopes.Block;
+        var location = picked ? SourceMap.LocateBlock(blockStart, blockEnd) : SourceMap.Locate(new TextQuote(anchor.Quote, anchor.Prefix, anchor.Suffix, blockStart, blockEnd));
+        var (start, end) = location.Exact && !picked
+            ? SelectionMarkdown.Widen(source, location.SourceStart, location.SourceEnd)
+            : SourceLines.Around(source, location.SourceStart, location.SourceEnd);
+        var (first, last) = (SourceMap.LineOf(start), SourceMap.LineOf(end > start ? end - 1 : start));
+        return new(source[start..end].Trim(), first == last ? $"{first}" : $"{first}-{last}", !picked && (start, end) != (location.SourceStart, location.SourceEnd));
+    }
+
     readonly ConcurrentDictionary<long, TaskCompletionSource<ShowAnswer>> awaitedShows = new();
     long lastShowId;
 

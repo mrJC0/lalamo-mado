@@ -35,6 +35,20 @@
   }
 }
 
+/* ⚙ dark on a light system: the same colours as above, which change together. */
+:root[data-theme="dark"] {
+  --bg: #161618;
+  --surface: #1e1e21;
+  --text: #e8e8ea;
+  --muted: #9a9aa1;
+  --border: #2f2f33;
+  --accent: #5b8def;
+  --code-bg: #26262a;
+  --anno: rgb(255 214 10 / 0.25);
+  --anno-active: rgb(255 170 0 / 0.5);
+  --reply-bg: #1f2a40;
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -119,7 +133,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .link.down { background: var(--bad); }
 .link.page-error { background: #d97706; }
 #repo-icon { flex: none; font-size: 16px; cursor: help; }
-#copy-doc { flex: none; padding: 2px 6px; font-size: 13px; line-height: 1.2; }
+#copy-doc { position: relative; flex: none; padding: 2px 6px; font-size: 13px; line-height: 1.2; }
+#copy-doc.selection { border-color: var(--accent); }
+#copy-doc.selection::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 #show-offer { flex: none; max-width: 42ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-color: var(--accent); background: var(--reply-bg); font-size: 13px; }
 .show-flash { border-radius: 4px; animation: show-flash 4s ease-out; }
 @keyframes show-flash { 0%, 50% { box-shadow: 0 0 0 3px var(--accent); background-color: var(--reply-bg); } 100% { box-shadow: 0 0 0 3px transparent; } }

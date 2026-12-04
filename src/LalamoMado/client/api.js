@@ -72,6 +72,13 @@ export async function undoChange(index, hash) {
   return answer;
 }
 
+/** The Markdown of a selection, by the anchor an annotation would carry; `widened` when it covers more than was selected. */
+export async function fetchSourceOf(anchor, scope) {
+  const response = await fetch(`/api/docs/${docId}/source-of`, { method: "POST", headers: jsonHeaders, body: jsonBody({ anchor, scope }) });
+  if (!response.ok) throw new Error(`The server has no Markdown for the selection (${response.status}).`);
+  return response.json();
+}
+
 export const cancelRun = (threadId) => fetch(`/api/docs/${docId}/runs/${encodeURIComponent(threadId)}/cancel`, { method: "POST" });
 
 export const reloadDocument = () => fetch(`/api/docs/${docId}/reload`, { method: "POST" });

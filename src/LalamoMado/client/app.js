@@ -1,6 +1,6 @@
 import { TextIndex, describe, resolve, findQuote } from "./anchor.js";
 import * as api from "./api.js";
-import { renderDiagrams } from "./diagrams.js";
+import { onSystemThemeChange, redrawDiagrams, renderDiagrams } from "./diagrams.js";
 import { rebuildOutline, renderOutlineBadges, markCurrentSection } from "./outline.js";
 import { bindChanges, setChanges, paintChangeMarks } from "./changes.js";
 import { restorePaneWidths } from "./panes.js";
@@ -89,6 +89,7 @@ const state = {
 };
 
 await loadPreferences();
+showTheme();
 bindHotkeys();
 const nameGeneralKey = () => (ui.general.title = withKey("A comment on the document as a whole", "comment.general"));
 onHotkeysChange(() => {
@@ -641,6 +642,7 @@ const SCOPE_NAMES = { pc: "this PC", session: "this session", document: "this do
 
 function openPopover(draft) {
   state.draft = draft;
+  queueMicrotask(showCopyTarget);
   const general = draft.scope === "general";
   ui.popover.classList.toggle("general", general);
   namePopupKeys();
@@ -697,6 +699,7 @@ function closePopover() {
   ui.popover.hidden = true;
   syncStamping();
   paint();
+  showCopyTarget();
 }
 
 async function commitDraft({ sendNow, button: sendButton = null, model = null, effort = null }) {
@@ -1182,10 +1185,18 @@ ui.popover.addEventListener("click", (event) => {
   }
 });
 // The comment box takes focus as soon as a selection ends; Ctrl+C must still copy the selected text, not the empty box.
+// By ⚙ it copies as 📋 does, which needs the server for the Markdown, so the clipboard is written after the event.
 document.addEventListener("copy", (event) => {
-  const quote = state.draft?.anchor?.quote;
   const field = ui.popText;
-  if (!quote || (document.activeElement === field && field.selectionStart !== field.selectionEnd)) return;
+  if (document.activeElement === field && field.selectionStart !== field.selectionEnd) return;
+  const target = preference("copy.ctrlC", "text") === "rich" ? copyTarget() : null;
+  if (target) {
+    event.preventDefault();
+    copySelection(target);
+    return;
+  }
+  const quote = state.draft?.anchor?.quote;
+  if (!quote) return;
   event.clipboardData.setData("text/plain", quote);
   event.preventDefault();
 });
@@ -1207,23 +1218,74 @@ document.addEventListener("keydown", (event) => {
 });
 
 ui.file.addEventListener("click", () => openPath(null));
-$("#copy-doc").addEventListener("click", () => copyDocument());
+$("#copy-doc").addEventListener("click", () => {
+  const target = copyTarget();
+  if (target) copySelection(target);
+  else copyDocument();
+});
+document.addEventListener("selectionchange", () => showCopyTarget());
 
-// Rich text for a mail and Markdown for a chat or an editor; the clipboard is written within the click, the source arriving as it loads.
-async function copyDocument() {
-  const copy = ui.doc.cloneNode(true);
-  for (const frontMatter of copy.querySelectorAll("pre.front-matter")) frontMatter.remove();
-  // A diagram's SVG styles itself by its own ids and classes, so only the page's attributes go.
-  for (const node of [copy, ...copy.querySelectorAll("*")].filter((node) => !node.closest("svg")))
+// What 📋 copies: the span or picked block the popup is open on, else a selection in the document, else the whole document.
+// The popup drops the browser's selection as it opens and keeps the span in its draft.
+function copyTarget() {
+  if (!ui.popover.hidden && state.draft?.anchor && state.draft.range) return { anchor: state.draft.anchor, scope: state.draft.scope, range: state.draft.range };
+  const selection = getSelection();
+  if (!state.index || !selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  if (!ui.doc.contains(range.commonAncestorContainer)) return null;
+  const start = state.index.offsetOf(range.startContainer, range.startOffset);
+  const end = state.index.offsetOf(range.endContainer, range.endOffset);
+  return { anchor: { ...describe(state.index, start, end), ...sourceBlock(range) }, scope: "span", range };
+}
+
+const COPY_TITLES = {
+  document: $("#copy-doc").title,
+  selection: "Copy the selection: rich text, and its Markdown — widened to whole markup, or to whole lines across blocks",
+};
+
+function showCopyTarget() {
+  const selected = !!copyTarget();
+  const button = $("#copy-doc");
+  button.classList.toggle("selection", selected);
+  button.title = selected ? COPY_TITLES.selection : COPY_TITLES.document;
+}
+
+// A diagram's SVG styles itself by its own ids and classes, so only the page's attributes go.
+function cleanedHtml(root) {
+  for (const frontMatter of root.querySelectorAll("pre.front-matter")) frontMatter.remove();
+  for (const node of [root, ...root.querySelectorAll("*")].filter((node) => !node.closest("svg")))
     for (const name of node.getAttributeNames()) if (name.startsWith("data-") || name === "class" || name === "id") node.removeAttribute(name);
+  return root.innerHTML;
+}
+
+// Rich text for a mail and Markdown for a chat or an editor; the clipboard is written within the click, the Markdown arriving as it loads.
+async function writeClipboard(html, markdown) {
+  await navigator.clipboard.write([
+    new ClipboardItem({
+      "text/html": new Blob([html], { type: "text/html" }),
+      "text/plain": markdown.then((text) => new Blob([text], { type: "text/plain" })),
+    }),
+  ]);
+}
+
+async function copyDocument() {
   try {
-    await navigator.clipboard.write([
-      new ClipboardItem({
-        "text/html": new Blob([copy.innerHTML], { type: "text/html" }),
-        "text/plain": api.fetchSource().then((source) => new Blob([source], { type: "text/plain" })),
-      }),
-    ]);
+    await writeClipboard(cleanedHtml(ui.doc.cloneNode(true)), api.fetchSource());
     toast("Copied: rich text to paste into a mail, Markdown into a chat or an editor.");
+  } catch (error) {
+    toast(`Not copied: ${error.message}`, true);
+  }
+}
+
+async function copySelection({ anchor, scope, range }) {
+  const holder = document.createElement("div");
+  const block = scope === "block" ? ui.doc.querySelector(`[data-src-start="${anchor.srcStart}"][data-src-end="${anchor.srcEnd}"]`) : null;
+  holder.append(block ? block.cloneNode(true) : range.cloneContents());
+  const selectionSource = api.fetchSourceOf(anchor, scope);
+  try {
+    await writeClipboard(cleanedHtml(holder), selectionSource.then((source) => source.markdown));
+    const { widened } = await selectionSource;
+    toast(`Copied the selection: rich text, and its Markdown${widened ? ", widened to whole markup or whole lines" : ""}.`);
   } catch (error) {
     toast(`Not copied: ${error.message}`, true);
   }
@@ -1291,6 +1353,20 @@ function showCompact(compact) {
 showCompact(preference("annotations.compact", false));
 ui.compact.addEventListener("change", () => savePreference("pc", "annotations.compact", ui.compact.checked));
 onPreferenceChange("annotations.compact", showCompact);
+function showTheme() {
+  const theme = preference("look.theme", "system");
+  if (theme === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+}
+
+// A diagram takes its theme when drawn, so a change of theme draws it again, and the anchors re-index over its new text.
+const redrawInTheme = () => redrawDiagrams(ui.doc).then(() => ui.doc.querySelector("pre.mermaid") && reindex());
+onPreferenceChange("look.theme", () => {
+  showTheme();
+  redrawInTheme();
+});
+onSystemThemeChange(() => preference("look.theme", "system") === "system" && redrawInTheme());
+
 function showTextWidth() {
   const width = preference("look.docWidth", 0);
   document.documentElement.style.setProperty("--doc-width", width > 0 ? `${width}ch` : "none");

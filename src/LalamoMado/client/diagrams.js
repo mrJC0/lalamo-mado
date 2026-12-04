@@ -3,18 +3,34 @@
 // so a selection inside a diagram still maps to the fenced block's source lines.
 
 const MERMAID_SCRIPT = "/vendor/mermaid-12.1.0.min.js";
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
 let loading;
 
+/** The page's theme: ⚙'s choice on <html>, else the system's. */
+const pageIsDark = () => (document.documentElement.dataset.theme ?? (systemDark.matches ? "dark" : "light")) === "dark";
+
+export const onSystemThemeChange = (listener) => systemDark.addEventListener("change", listener);
+
+// Each diagram keeps its source, so a change of theme can draw it again.
 export async function renderDiagrams(root) {
   const blocks = [...root.querySelectorAll("pre.mermaid")];
   if (blocks.length === 0) return;
+  for (const block of blocks) block.dataset.diagram ??= block.textContent;
   const mermaid = await load();
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: pageIsDark() ? "dark" : "default" });
   try {
     await mermaid.run({ nodes: blocks, suppressErrors: true });
   } catch (error) {
     console.warn("mermaid:", error);
   }
+}
+
+export function redrawDiagrams(root) {
+  for (const block of root.querySelectorAll("pre.mermaid[data-diagram]")) {
+    block.removeAttribute("data-processed");
+    block.textContent = block.dataset.diagram;
+  }
+  return renderDiagrams(root);
 }
 
 function load() {
