@@ -37,11 +37,15 @@ public sealed class DocumentRegistry(LastSeenVersions lastSeen)
         }
     }
 
+    /// <summary>Whatever the event, it carries the changes the reviewer undid since the agent's last one.</summary>
     public AgentEvent Raise(ReviewDocument document, string kind, Func<AgentEvent, AgentEvent>? details = null) =>
         AgentEvents.Enqueue(seq =>
         {
             var basic = new AgentEvent(seq, kind, document.DocId, document.Round, document.Path, DateTimeOffset.Now);
-            return details is null ? basic : details(basic);
+            var raised = details is null ? basic : details(basic);
+            return document.TakeUndone() is { } undone
+                ? raised with { Undone = undone, Hint = $"the reviewer undid {undone.Length} of your changes (`undone`): leave them undone unless asked; {raised.Hint}" }
+                : raised;
         });
 
     static StringComparison PathComparison =>

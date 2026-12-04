@@ -9,6 +9,47 @@ public sealed class ReviewDocumentTests : IDisposable
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
     [Fact]
+    public void Undo_puts_a_change_back_keeps_the_others_marked_and_tells_the_agent_once()
+    {
+        var plan = Path.Combine(folder, "undo.md");
+        var lastSeen = new LastSeenVersions(Path.Combine(folder, "last-seen"));
+        File.WriteAllText(plan, "# Plan\n\nThe export runs nightly.\n\nClosing words.\n");
+        var document = new ReviewDocument("d1", plan, lastSeen);
+        document.Load();
+        document.ServeView("i", null);
+        File.WriteAllText(plan, "# The plan\n\nThe export runs hourly.\n\nClosing words.\n");
+        document.Load();
+        document.ServeView("i", null);
+        Assert.Equal(2, document.Changes.Length);
+
+        var undone = document.UndoChange(1, document.Hash);
+
+        Assert.Equal("# The plan\n\nThe export runs nightly.\n\nClosing words.\n", File.ReadAllText(plan));
+        Assert.Equal(new UndoneChange("changed", "3", "The export runs nightly.", "The export runs hourly."), undone);
+        Assert.Single(document.Changes);
+        Assert.Equal([undone], document.TakeUndone() ?? []);
+        Assert.Null(document.TakeUndone());
+    }
+
+    [Fact]
+    public void Undo_is_refused_when_the_file_changed_since_the_page_showed_it()
+    {
+        var plan = Path.Combine(folder, "moved.md");
+        var lastSeen = new LastSeenVersions(Path.Combine(folder, "last-seen"));
+        File.WriteAllText(plan, "# Plan\n\nOne.\n");
+        var document = new ReviewDocument("d1", plan, lastSeen);
+        document.Load();
+        document.ServeView("i", null);
+        File.WriteAllText(plan, "# Plan\n\nTwo.\n");
+        document.Load();
+        var shown = document.Hash;
+        File.WriteAllText(plan, "# Plan\n\nThree.\n");
+
+        Assert.Throws<UndoRefusal>(() => document.UndoChange(0, shown));
+        Assert.Equal("# Plan\n\nThree.\n", File.ReadAllText(plan));
+    }
+
+    [Fact]
     public void A_quote_across_table_cells_reaches_the_agent_without_blank_lines()
     {
         var table = Path.Combine(folder, "table.md");

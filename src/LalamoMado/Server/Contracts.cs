@@ -59,7 +59,38 @@ public static class InboxKinds
     public const string Buttons = "buttons";
     public const string Setting = "setting";
     public const string Launched = "launched";
+    public const string Show = "show";
 }
+
+public static class ShowOutcomes
+{
+    public const string Shown = "shown";
+    public const string Offered = "offered";
+    public const string Missing = "missing";
+}
+
+/// <summary>One place for <c>edit-md show</c>: exactly one of them.</summary>
+/// <param name="Mark">A set name, with <c>/n</c> for its n-th mark.</param>
+public sealed record ShowRequest(int? Line = null, string? Quote = null, string? Heading = null, string? Mark = null, string? Thread = null);
+
+/// <param name="Name">What the chip names when the page offers the jump instead of making it.</param>
+/// <param name="SrcStart">A line or a quote, placed in the source by the server; a heading, a mark or a thread the page finds itself.</param>
+public sealed record ShowTarget(long Id, string Name, int? SrcStart = null, int? SrcEnd = null, string? Heading = null, string? MarkSet = null, int? MarkNumber = null, string? Thread = null);
+
+/// <param name="Outcome">One of <see cref="ShowOutcomes"/>; a missing place comes with an <paramref name="Error"/>.</param>
+public sealed record ShowAnswer(long Id, string Outcome, string? Error = null);
+
+public sealed class ShowRefusal(string message) : Exception(message);
+
+/// <param name="Kind">The agent's change that was undone: changed, added or removed.</param>
+/// <param name="Lines">Where the text put back now sits; for an addition taken out, the line where it stood.</param>
+public sealed record UndoneChange(string Kind, string Lines, string? PutBack, string? TakenOut);
+
+/// <param name="Index">The change's place in the page's list.</param>
+/// <param name="Hash">The version the page shows; any other is refused.</param>
+public sealed record UndoRequest(int Index, string Hash);
+
+public sealed class UndoRefusal(string message) : Exception(message);
 
 public sealed record ClientAnchor(string Quote, string Prefix, string Suffix, int StartHint, int? SrcStart, int? SrcEnd);
 
@@ -107,6 +138,8 @@ public sealed record AgentAnnotation(
 
 /// <param name="Round">Increments with each `open` after a submit; events of an older round are never delivered.</param>
 /// <param name="Glossary">On a <c>fix</c>, and on an event with a dictated annotation: the reviewer's terms and known mishearings, when there are any.</param>
+/// <param name="ExplainChanges">On Apply &amp; review with ⚙ <c>review.explainChanges</c>: the next round marks why each change was made.</param>
+/// <param name="Undone">The agent's changes the reviewer took back with ↶ since its last event, on whichever event comes next.</param>
 public sealed record AgentEvent(
     long Seq,
     string Kind,
@@ -124,7 +157,9 @@ public sealed record AgentEvent(
     AgentTicks? Agent = null,
     SendButton? Button = null,
     EffectiveGlossary? Glossary = null,
-    OpenedTarget? Opened = null);
+    OpenedTarget? Opened = null,
+    bool? ExplainChanges = null,
+    UndoneChange[]? Undone = null);
 
 /// <summary>What the reviewer opened from the page, told to the agent afterwards so it can follow the work.</summary>
 /// <param name="Way">One of <see cref="OpenWays"/>.</param>
@@ -177,7 +212,7 @@ public sealed record InboxMessage(long Seq, string Kind, DateTimeOffset At, stri
     string? Set = null, PlacedMark[]? Marks = null, string? Text = null, string? FixId = null,
     string? RunState = null, string? By = null, string? Error = null, bool? MayEdit = null,
     string? Suggestion = null, string[]? Changed = null, bool? DocumentChanged = null, string? Note = null, decimal? CostUsd = null,
-    SettingChange? Setting = null, LaunchResult? Launched = null);
+    SettingChange? Setting = null, LaunchResult? Launched = null, ShowTarget? Show = null);
 
 /// <param name="Quote">The exact rendered text, as <c>push --quote</c> takes it.</param>
 /// <param name="Lines">Picks the occurrence when the quote appears more than once.</param>
@@ -206,7 +241,9 @@ public sealed record OpenResult(string DocId, string Url, string Path, bool Reop
 
 /// <param name="Changes">What changed since the page last loaded this doc; empty on a first open.</param>
 /// <param name="Channel"><c>release</c> or <c>dev</c>: the page marks a dev build so it is never taken for the released one.</param>
-public sealed record DocumentView(string DocId, string Path, string FileName, string Html, string Hash, string Instance, bool Submitted, BlockChange[] Changes, DateTimeOffset SavedAt, string Channel, string? Commit, PathInText[] Paths);
+/// <param name="RepoIcon">The repo's emoji, leading the tab title; <paramref name="RepoColor"/> the reviewer's colour for the repo, as <c>#rrggbb</c>.</param>
+public sealed record DocumentView(string DocId, string Path, string FileName, string Html, string Hash, string Instance, bool Submitted, BlockChange[] Changes, DateTimeOffset SavedAt, string Channel, string? Commit, PathInText[] Paths,
+    string? RepoIcon = null, string? RepoColor = null);
 
 public sealed record DocumentStatus(string DocId, int Round, string Path, string Url, bool BrowserConnected, bool Submitted, int PendingEvents, bool Listening);
 

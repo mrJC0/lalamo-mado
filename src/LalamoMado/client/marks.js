@@ -53,6 +53,19 @@ export function locateMarks(index, { refresh = false } = {}) {
   if (refresh) refreshSectionItems();
 }
 
+/** `edit-md show --mark`: the n-th placed mark of a set, counting from 1. */
+export function findMark(set, n) {
+  const entry = located.filter((candidate) => candidate.set === set && candidate.hit)[n - 1];
+  return entry ? { id: entry.mark.id } : null;
+}
+
+/** Focuses a mark and brings it a third down the screen, as clicking its card does. */
+export function revealMark(id) {
+  if (focusedId !== id) return toggleMarkFocus(id, { reveal: true });
+  const rect = located.find((candidate) => candidate.mark.id === id)?.range?.getBoundingClientRect();
+  if (rect) window.scrollBy({ top: rect.top - window.innerHeight / 3, behavior: "smooth" });
+}
+
 /** The mark an annotation over [start, end) answers: the focused one when it overlaps, else the first that does. */
 export function markAt(start, end) {
   const overlapping = located.filter((entry) => entry.hit && overlaps(entry.hit, { start, end }));

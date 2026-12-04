@@ -5,19 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>edit-md</title>
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/custom.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <header id="bar">
     <button id="outline-toggle" type="button" aria-controls="left" aria-expanded="true" title="Show or hide the outline">☰</button>
     <span id="link" class="link" title="connecting…"></span>
+    <span id="repo-icon" hidden title="This repo's icon, from its .claude/rules/repo-icon.md; /setup-repo-icon sets it, and the colour your windows of this repo show"></span>
     <strong id="file">edit-md</strong>
     <span id="saved-at" hidden></span>
+    <button id="copy-doc" type="button" title="Copy the document: as the page shows it, without the review's marks, to paste into a mail; and its Markdown source as plain text, for a chat or an editor">📋</button>
     <span id="build" hidden>DEV</span>
     <button id="changes-toggle" type="button" aria-pressed="true" hidden title="Show or hide the marks of what changed since you last saw this document">Changes</button>
     <div id="bar-middle">
       <nav id="chats" aria-label="Chats"></nav>
       <span id="banner" role="status" hidden></span>
+      <button id="show-offer" type="button" hidden title="The agent asked to show you this place while you were busy: click to go there"></button>
     </div>
     <button id="stamp-toggle" type="button" title="Label stamp: pick a label, then click blocks until you tap Alt or press Esc — Ctrl+Shift, tapped; tapped twice repeats the last label">🏷</button>
     <button id="general" type="button" title="A comment on the document as a whole">+ General</button>

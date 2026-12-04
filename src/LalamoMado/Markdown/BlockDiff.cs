@@ -13,7 +13,13 @@ public static class ChangeKinds
 
 /// <param name="SrcStart">Offset into the new source; a removal is a point (<c>SrcStart == SrcEnd</c>) before the block that now follows it.</param>
 /// <param name="Before">The old markdown of a changed block, or of the removed blocks.</param>
-public sealed record BlockChange(string Kind, int SrcStart, int SrcEnd, string? Before = null);
+/// <param name="Words">A changed block word by word, when it is short enough to compare so.</param>
+public sealed record BlockChange(string Kind, int SrcStart, int SrcEnd, string? Before = null, WordRun[]? Words = null);
+
+/// <param name="RestoredStart">Where the whole lines of the blocks put back now start in the file; they run to <paramref name="RestoredEnd"/>, empty for an addition taken out.</param>
+/// <param name="PutBack">Those lines, trimmed; the separators around them are left out.</param>
+/// <param name="TakenOut">The whole lines of the new blocks that gave way, trimmed; empty for a removal put back.</param>
+public sealed record UndoneSplice(string Source, int RestoredStart, int RestoredEnd, string PutBack, string TakenOut);
 
 /// <summary>
 /// Which blocks changed between two versions of a document: the page marks where, the left pane shows what each said before.
@@ -27,33 +33,61 @@ public static partial class BlockDiff
 
     readonly record struct Unit(int Start, int End, string Text, string Key, string Kind);
 
-    public static BlockChange[] Between(string before, string after)
+    /// <summary>A change with the units it covers in each version, by index: none on one side for an addition or a removal, which then sits before the unit at that index.</summary>
+    readonly record struct Diffed(BlockChange Change, int OldFrom, int OldTo, int NewFrom, int NewTo);
+
+    public static BlockChange[] Between(string before, string after) =>
+        [.. Diff(Units(before), Units(after), after.Length).Select(diffed => diffed.Change)];
+
+    /// <summary>
+    /// Puts one change back as it was, with no AI in the path: the stretch between its neighbouring blocks in the new version
+    /// gives way to the same stretch of the old one, separators and list markers included, so a change on its own comes back byte for byte.
+    /// </summary>
+    public static UndoneSplice Undo(string before, string after, int changeIndex)
     {
-        var old = Units(before);
-        var now = Units(after);
-        var changes = new List<BlockChange>();
+        var (old, now) = (Units(before), Units(after));
+        var undone = Diff(old, now, after.Length)[changeIndex];
+        var newStart = undone.NewFrom > 0 ? now[undone.NewFrom - 1].End : 0;
+        var newEnd = undone.NewTo < now.Count ? now[undone.NewTo].Start : after.Length;
+        var oldStart = undone.OldFrom > 0 ? old[undone.OldFrom - 1].End : 0;
+        var oldEnd = undone.OldTo < old.Count ? old[undone.OldTo].Start : before.Length;
+        var stretch = before[oldStart..oldEnd];
+        var source = after[..newStart] + stretch + after[newEnd..];
+        var (restoredStart, restoredEnd) = undone.OldTo > undone.OldFrom
+            ? LineSpan(source, newStart + old[undone.OldFrom].Start - oldStart, newStart + old[undone.OldTo - 1].End - oldStart)
+            : (newStart + stretch.Length - stretch.TrimStart().Length, newStart + stretch.Length - stretch.TrimStart().Length);
+        var (takenStart, takenEnd) = undone.NewTo > undone.NewFrom ? LineSpan(after, now[undone.NewFrom].Start, now[undone.NewTo - 1].End) : (0, 0);
+        return new(source, restoredStart, restoredEnd, source[restoredStart..restoredEnd].Trim(), after[takenStart..takenEnd].Trim());
+    }
+
+    static List<Diffed> Diff(List<Unit> old, List<Unit> now, int afterLength)
+    {
+        var changes = new List<Diffed>();
         var (oldAt, newAt) = (0, 0);
         foreach (var (oldSurvivor, newSurvivor) in Survivors(old, now).Append((old.Count, now.Count)))
         {
-            AddHunkChanges(old[oldAt..oldSurvivor], now[newAt..newSurvivor], newSurvivor < now.Count ? now[newSurvivor].Start : after.Length, changes);
+            AddHunkChanges(old[oldAt..oldSurvivor], now[newAt..newSurvivor], oldAt, newAt, newSurvivor < now.Count ? now[newSurvivor].Start : afterLength, changes);
             (oldAt, newAt) = (oldSurvivor + 1, newSurvivor + 1);
         }
-        return [.. changes];
+        return changes;
     }
 
     // Inside a hunk the old and new blocks first pair up in order by shared words: a pair is one edited block.
-    static void AddHunkChanges(List<Unit> old, List<Unit> now, int nextSurvivorStart, List<BlockChange> changes)
+    static void AddHunkChanges(List<Unit> old, List<Unit> now, int oldBase, int newBase, int nextSurvivorStart, List<Diffed> changes)
     {
         var (oldAt, newAt) = (0, 0);
         foreach (var (oldEdit, newEdit) in WordSimilarPairs(old, now).Append((old.Count, now.Count)))
         {
             var gapEnd = newEdit < now.Count ? now[newEdit].Start : nextSurvivorStart;
-            AddGapChanges(old[oldAt..oldEdit], now[newAt..newEdit], gapEnd, changes);
+            AddGapChanges(old[oldAt..oldEdit], now[newAt..newEdit], oldBase + oldAt, newBase + newAt, gapEnd, changes);
             if (newEdit < now.Count)
-                changes.Add(new(ChangeKinds.Changed, now[newEdit].Start, now[newEdit].End, old[oldEdit].Text));
+                changes.Add(Edited(old[oldEdit], now[newEdit], oldBase + oldEdit, newBase + newEdit));
             (oldAt, newAt) = (oldEdit + 1, newEdit + 1);
         }
     }
+
+    static Diffed Edited(Unit old, Unit now, int oldIndex, int newIndex) =>
+        new(new(ChangeKinds.Changed, now.Start, now.End, old.Text, WordDiff.Between(old.Text, now.Text)), oldIndex, oldIndex + 1, newIndex, newIndex + 1);
 
     static List<(int Old, int New)> WordSimilarPairs(List<Unit> old, List<Unit> now)
     {
@@ -72,7 +106,7 @@ public static partial class BlockDiff
 
     // What the word pass left unpaired may still be a block rewritten in place — a translation shares no words.
     // Same-kind blocks are aligned in order to pair as many as possible, then to maximize total similarity; ties pair early.
-    static void AddGapChanges(List<Unit> old, List<Unit> now, int gapEnd, List<BlockChange> changes)
+    static void AddGapChanges(List<Unit> old, List<Unit> now, int oldBase, int newBase, int gapEnd, List<Diffed> changes)
     {
         var best = new (int Pairs, double Similarity)[old.Count + 1, now.Count + 1];
         for (var i = old.Count - 1; i >= 0; i--)
@@ -80,26 +114,33 @@ public static partial class BlockDiff
                 best[i, j] = Max(ScoreIfPaired(old, now, i, j, best), Max(best[i + 1, j], best[i, j + 1]));
 
         var removed = new List<Unit>();
+        var removedFrom = oldBase;
         var (oldAt, newAt) = (0, 0);
         while (newAt < now.Count)
         {
             if (oldAt < old.Count && best[oldAt, newAt] == ScoreIfPaired(old, now, oldAt, newAt, best))
             {
-                FlushRemoved(removed, now[newAt].Start, changes);
-                changes.Add(new(ChangeKinds.Changed, now[newAt].Start, now[newAt].End, old[oldAt].Text));
+                FlushRemoved(removed, removedFrom, now[newAt].Start, newBase + newAt, changes);
+                changes.Add(Edited(old[oldAt], now[newAt], oldBase + oldAt, newBase + newAt));
                 (oldAt, newAt) = (oldAt + 1, newAt + 1);
             }
             else if (oldAt < old.Count && best[oldAt, newAt] == best[oldAt + 1, newAt])
+            {
+                if (removed.Count == 0)
+                    removedFrom = oldBase + oldAt;
                 removed.Add(old[oldAt++]);
+            }
             else
             {
-                FlushRemoved(removed, now[newAt].Start, changes);
-                changes.Add(new(ChangeKinds.Added, now[newAt].Start, now[newAt].End));
+                FlushRemoved(removed, removedFrom, now[newAt].Start, newBase + newAt, changes);
+                changes.Add(new(new(ChangeKinds.Added, now[newAt].Start, now[newAt].End), oldBase + oldAt, oldBase + oldAt, newBase + newAt, newBase + newAt + 1));
                 newAt++;
             }
         }
+        if (removed.Count == 0)
+            removedFrom = oldBase + oldAt;
         removed.AddRange(old[oldAt..]);
-        FlushRemoved(removed, gapEnd, changes);
+        FlushRemoved(removed, removedFrom, gapEnd, newBase + now.Count, changes);
     }
 
     static (int Pairs, double Similarity) ScoreIfPaired(List<Unit> old, List<Unit> now, int i, int j, (int Pairs, double Similarity)[,] best) =>
@@ -117,11 +158,12 @@ public static partial class BlockDiff
         return similarity >= SameBlockSimilarity || old.Kind == now.Kind && similarity >= SameKindSimilarity;
     }
 
-    static void FlushRemoved(List<Unit> removed, int at, List<BlockChange> changes)
+    /// <param name="nextNewIndex">The new unit the removal sits before; past the last one at the end.</param>
+    static void FlushRemoved(List<Unit> removed, int oldFrom, int at, int nextNewIndex, List<Diffed> changes)
     {
         if (removed.Count == 0)
             return;
-        changes.Add(new(ChangeKinds.Removed, at, at, string.Join("\n\n", removed.Select(unit => unit.Text))));
+        changes.Add(new(new(ChangeKinds.Removed, at, at, string.Join("\n\n", removed.Select(unit => unit.Text))), oldFrom, oldFrom + removed.Count, nextNewIndex, nextNewIndex));
         removed.Clear();
     }
 
@@ -180,9 +222,14 @@ public static partial class BlockDiff
     // A row's span leaves out its outer pipes, but the old text should read as the row did.
     static string WholeLines(string source, int start, int end)
     {
-        var lineStart = source.LastIndexOf('\n', Math.Max(start - 1, 0)) + 1;
+        var (lineStart, lineEnd) = LineSpan(source, start, end);
+        return source[lineStart..lineEnd];
+    }
+
+    static (int Start, int End) LineSpan(string source, int start, int end)
+    {
         var lineEnd = source.IndexOf('\n', end);
-        return source[lineStart..(lineEnd < 0 ? source.Length : lineEnd)];
+        return (start == 0 ? 0 : source.LastIndexOf('\n', start - 1) + 1, lineEnd < 0 ? source.Length : lineEnd);
     }
 
     static bool InTable(Block block)

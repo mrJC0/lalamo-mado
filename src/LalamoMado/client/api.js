@@ -56,6 +56,22 @@ export async function openPath(target, linkText, reveal = false) {
   return answer;
 }
 
+export async function fetchSource() {
+  const response = await fetch(`/api/docs/${docId}/source`);
+  if (!response.ok) throw new Error(`The server has no source for ${docId} (${response.status}).`);
+  return response.text();
+}
+
+/** @param outcome "shown", "offered", or "missing" with an error. */
+export const answerShow = (id, outcome, error) => fetch(`/api/docs/${docId}/shown`, { method: "POST", headers: jsonHeaders, body: jsonBody({ id, outcome, error }) });
+
+export async function undoChange(index, hash) {
+  const response = await fetch(`/api/docs/${docId}/undo`, { method: "POST", headers: jsonHeaders, body: jsonBody({ index, hash }) });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error ?? `The server did not undo it (${response.status}).`);
+  return answer;
+}
+
 export const cancelRun = (threadId) => fetch(`/api/docs/${docId}/runs/${encodeURIComponent(threadId)}/cancel`, { method: "POST" });
 
 export const reloadDocument = () => fetch(`/api/docs/${docId}/reload`, { method: "POST" });
@@ -75,10 +91,13 @@ addEventListener("pagehide", () => {
 
 // The open long-poll doubles as the tab's heartbeat: once it lapses before a submit, the server reports "aborted".
 // The first, short poll replays what the agent pushed before this page load; `onCaughtUp` runs once it has.
+// A failure of the page's own handling is told apart from the server being gone, and stays on the dot until a reload.
 export async function pollInbox(onMessages, onLink, onCaughtUp = () => {}) {
   let after = 0;
   let isReplay = true;
+  let pageError = null;
   while (!inbox.signal.aborted) {
+    let messages;
     try {
       const response = await fetch(`/api/docs/${docId}/inbox?after=${after}&timeout=${isReplay ? 1 : 25}&tab=${tabId}`, { signal: inbox.signal });
       if (response.status === 404) {
@@ -86,19 +105,24 @@ export async function pollInbox(onMessages, onLink, onCaughtUp = () => {}) {
         await sleep(5000);
         continue;
       }
-      onLink(true);
-      if (response.status === 200) {
-        const messages = await response.json();
-        after = messages[messages.length - 1].seq;
-        await onMessages(messages, isReplay);
-      }
-      if (isReplay) onCaughtUp();
-      isReplay = false;
+      messages = response.status === 200 ? await response.json() : [];
     } catch {
       if (inbox.signal.aborted) return;
       onLink(false, "edit-md server unreachable");
       await sleep(2000);
+      continue;
     }
+    onLink(true, pageError);
+    if (messages.length > 0) after = messages[messages.length - 1].seq;
+    try {
+      if (messages.length > 0) await onMessages(messages, isReplay);
+      if (isReplay) onCaughtUp();
+    } catch (error) {
+      console.error("edit-md: the page failed handling the server's messages", error);
+      pageError = `page error: ${error?.message ?? error} — reload the page (F5)`;
+      onLink(true, pageError);
+    }
+    isReplay = false;
   }
 }
 

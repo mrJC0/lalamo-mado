@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -45,9 +46,14 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
     }
 
     string source = "";
+    public string Source => source;
     string? lastSeenSource;
+    // The version the marked changes are against, kept while ↶ undoes them one by one.
+    string? diffBase;
 
-    public void Load()
+    public void Load() => Load(againstSameBase: false);
+
+    void Load(bool againstSameBase)
     {
         source = File.ReadAllText(Path);
         SavedAt = File.GetLastWriteTimeUtc(Path);
@@ -55,7 +61,8 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
         Html = MarkdownRendering.ToAnnotatableHtml(source);
         Hash = HashOf(source);
         lastSeenSource ??= lastSeen.Read(Path);
-        Changes = lastSeenSource is null ? [] : BlockDiff.Between(lastSeenSource, source);
+        diffBase = againstSameBase ? diffBase : lastSeenSource;
+        Changes = diffBase is null ? [] : BlockDiff.Between(diffBase, source);
         lock (marksGate)
             foreach (var marks in markSets)
             {
@@ -134,8 +141,98 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
             lastSeenSource = source;
             lastSeen.Write(Path, source);
         }
+        var (repoIcon, repoColor) = RepoIdentity.Of(Path);
         return new DocumentView(DocId, Path, System.IO.Path.GetFileName(Path), Html, Hash, instance, Submitted, Changes, SavedAt, BuildChannel.Current.Name, BuildChannel.Commit,
-            PathsInText.Find(source, Path, serveFolder));
+            PathsInText.Find(source, Path, serveFolder), repoIcon, repoColor);
+    }
+
+    /// <summary>A line or a quote is placed in the source here; a heading, a mark or a thread the page finds itself.</summary>
+    public ShowTarget ShowTargetFor(ShowRequest request)
+    {
+        if (new object?[] { request.Line, request.Quote, request.Heading, request.Mark, request.Thread }.Count(target => target is not null) != 1)
+            throw new ShowRefusal("Name one place: --line, --quote, --heading, --mark or --thread.");
+        if (request.Line is { } line)
+        {
+            var lineCount = SourceMap.LineOf(source.Length);
+            if (line < 1 || line > lineCount)
+                throw new ShowRefusal($"{System.IO.Path.GetFileName(Path)} has lines 1–{lineCount}.");
+            var (start, end) = SourceMap.SpanOfLines(line.ToString());
+            return new(0, $"line {line}", start, end);
+        }
+        if (request.Quote is { } quote)
+        {
+            var location = SourceMap.Locate(new TextQuote(quote, "", "", 0, source.Length));
+            if (!location.Exact)
+                throw new ShowRefusal($"Not in the document as rendered: {quote}");
+            return new(0, $"“{(quote.Length > 40 ? quote[..40].TrimEnd() + "…" : quote)}”", location.SourceStart, location.SourceEnd);
+        }
+        if (request.Mark is { } mark)
+        {
+            var slash = mark.LastIndexOf('/');
+            var (set, number) = slash > 0 && int.TryParse(mark[(slash + 1)..], out var n) ? (mark[..slash], n) : (mark, 1);
+            return new(0, $"{set}, mark {number}", MarkSet: set, MarkNumber: number);
+        }
+        return request.Heading is { } heading ? new(0, heading, Heading: heading) : new(0, $"the thread {request.Thread}", Thread: request.Thread);
+    }
+
+    readonly ConcurrentDictionary<long, TaskCompletionSource<ShowAnswer>> awaitedShows = new();
+    long lastShowId;
+
+    public (long Id, Task<ShowAnswer> Answer) AwaitShow()
+    {
+        var id = Interlocked.Increment(ref lastShowId);
+        var answer = new TaskCompletionSource<ShowAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        awaitedShows[id] = answer;
+        return (id, answer.Task);
+    }
+
+    public void AnswerShow(ShowAnswer answer)
+    {
+        if (awaitedShows.TryRemove(answer.Id, out var awaited))
+            awaited.TrySetResult(answer);
+    }
+
+    public void ForgetShow(long id) => awaitedShows.TryRemove(id, out _);
+
+    readonly Lock undoneGate = new();
+    readonly List<UndoneChange> undone = [];
+
+    /// <summary>The reviewer's ↶: one change put back as it was, with no AI in the path; the agent hears of it with its next event.</summary>
+    public UndoneChange UndoChange(int index, string shownHash)
+    {
+        if (shownHash != Hash || FileChangedOnDisk())
+            throw new UndoRefusal("The file changed since the page showed it — ↻ first.");
+        if (diffBase is null || index < 0 || index >= Changes.Length)
+            throw new UndoRefusal("There is no such change to undo.");
+        var kind = Changes[index].Kind;
+        var splice = BlockDiff.Undo(diffBase, source, index);
+        File.WriteAllText(Path, splice.Source, new UTF8Encoding(StartsWithByteOrderMark(Path)));
+        Load(againstSameBase: true);
+        var (first, last) = (SourceMap.LineOf(splice.RestoredStart), SourceMap.LineOf(Math.Max(splice.RestoredStart, splice.RestoredEnd - 1)));
+        var change = new UndoneChange(kind, first == last ? $"{first}" : $"{first}-{last}", splice.PutBack.Length > 0 ? splice.PutBack : null, splice.TakenOut.Length > 0 ? splice.TakenOut : null);
+        lock (undoneGate)
+            undone.Add(change);
+        return change;
+    }
+
+    /// <summary>The undone changes the agent has not heard of yet, once.</summary>
+    public UndoneChange[]? TakeUndone()
+    {
+        lock (undoneGate)
+        {
+            if (undone.Count == 0)
+                return null;
+            UndoneChange[] taken = [.. undone];
+            undone.Clear();
+            return taken;
+        }
+    }
+
+    static bool StartsWithByteOrderMark(string path)
+    {
+        using var file = File.OpenRead(path);
+        Span<byte> head = stackalloc byte[3];
+        return file.Read(head) == 3 && head.SequenceEqual(Encoding.UTF8.Preamble);
     }
 
     public bool FileChangedOnDisk()

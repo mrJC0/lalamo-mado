@@ -1,7 +1,8 @@
 // What changed since the reviewer last saw the doc, from the server's block diff.
 // The document only shows where — a bar beside an added or changed block, a tick where blocks were removed; the left pane shows what each said before.
 
-import { setSectionItems } from "./outline.js";
+import { setSectionItems, refreshSectionItems } from "./outline.js";
+import { onPreferenceChange, preference } from "./prefs.js";
 
 const layer = document.querySelector("#change-marks");
 const page = document.querySelector("#page");
@@ -10,20 +11,36 @@ const toggle = document.querySelector("#changes-toggle");
 const KINDS = { added: ["+", "Added"], changed: ["~", "Changed"], removed: ["−", "Removed"] };
 let located = [];
 let marksShown = true;
+let shownChanges = [];
+let callbacks = { undo: () => {} };
+
+/** `undo(index)`: the reviewer's ↶ on a change card. */
+export function bindChanges(handlers) {
+  callbacks = handlers;
+}
+
+onPreferenceChange("changes.detail", redrawCards);
+onPreferenceChange("changes.undo", redrawCards);
+
+function redrawCards() {
+  setChanges(shownChanges);
+  refreshSectionItems();
+}
 
 /** Call with the freshly rendered document, before the outline is rebuilt. */
 export function setChanges(changes) {
+  shownChanges = changes;
   const blocks = [...doc.querySelectorAll("[data-src-start]")].map((element) => ({
     element,
     start: Number(element.dataset.srcStart),
     end: Number(element.dataset.srcEnd),
   }));
-  located = changes.map((change) => ({ change, target: blockOf(blocks, change) }));
+  located = changes.map((change, index) => ({ change, index, target: blockOf(blocks, change) }));
   setSectionItems(
     "changes",
-    located.map(({ change, target }) => ({
+    located.map(({ change, index, target }) => ({
       target,
-      node: card(change, target),
+      node: card(change, index, target),
       beforeTarget: change.kind === "removed",
       tone: change.kind,
       sign: KINDS[change.kind][0],
@@ -61,21 +78,47 @@ function blockOf(blocks, { kind, srcStart, srcEnd }) {
 // Fenced code carries its offsets on <code>; the bar spans the whole <pre>.
 const boxOf = (element) => element.closest("pre") ?? element;
 
-function card(change, target) {
+function card(change, index, target) {
   const [sign, name] = KINDS[change.kind];
   const node = Object.assign(document.createElement("div"), { className: `change ${change.kind}` });
   const head = Object.assign(document.createElement("div"), { className: "head" });
   head.append(Object.assign(document.createElement("span"), { className: "sign", textContent: sign }), name);
+  if (preference("changes.undo", false)) {
+    const undo = Object.assign(document.createElement("button"), {
+      type: "button",
+      className: "undo",
+      textContent: "↶",
+      title: "Undo this change: the block goes back to what it said before the agent's edit, written into the file. The agent hears of it with your next send or submit.",
+    });
+    undo.addEventListener("click", (event) => {
+      event.stopPropagation();
+      callbacks.undo(index);
+    });
+    head.append(undo);
+  }
   node.append(head);
-  if (change.kind !== "removed" && target) {
+  const showsWords = change.words && preference("changes.detail", "words") === "words";
+  if (showsWords) node.append(wordsNode(change.words));
+  else if (change.kind !== "removed" && target) {
     const now = boxOf(target).textContent.replace(/\s+/g, " ").trim();
     node.append(Object.assign(document.createElement("div"), { className: "now", textContent: now }));
   }
-  if (change.before) {
+  if (change.before && !showsWords) {
     node.append(Object.assign(document.createElement("div"), { className: "before", textContent: change.before, title: change.before }));
   }
   node.addEventListener("click", () => reveal(target));
   return node;
+}
+
+// The new text with what came in tinted and what went out struck through, in the order they stand.
+function wordsNode(runs) {
+  const words = Object.assign(document.createElement("div"), { className: "words" });
+  for (const [i, run] of runs.entries()) {
+    if (i > 0) words.append(" ");
+    const tag = { added: "ins", removed: "del" }[run.op];
+    words.append(tag ? Object.assign(document.createElement(tag), { textContent: run.text }) : run.text);
+  }
+  return words;
 }
 
 function reveal(target) {

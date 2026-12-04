@@ -576,6 +576,19 @@ try {
   await page.eval(`document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))`);
   check("settings: ⚙ built from the registry, with a banner and a search; edit-md settings lists and changes them, refuses what is not allowed, and the open page shows the change at once");
 
+  const textBox = () => page.eval(`(() => { const column = document.querySelector("#page"), box = column.getBoundingClientRect(), text = document.querySelector("#doc").getBoundingClientRect(), pad = parseFloat(getComputedStyle(column).paddingLeft); return { pad, column: box.width, left: Math.round(text.left - box.left - pad), right: Math.round(box.right - pad - text.right) }; })()`);
+  let text = await textBox();
+  assert.ok(Math.abs(text.pad - Math.max(24, text.column * 0.08)) < 1 && text.left === 0 && text.right === 0, `the text fills its column but for 8% on each side: ${JSON.stringify(text)}`);
+  cli(["settings", docId, "--set", "look.docWidth=40", "--scope", "document"]);
+  await page.waitFor(`document.documentElement.style.getPropertyValue("--doc-width") === "40ch"`, "a cap in characters");
+  text = await textBox();
+  assert.ok(text.left > 0 && Math.abs(text.left - text.right) <= 1, `a cap centres the shorter lines: ${JSON.stringify(text)}`);
+  cli(["settings", docId, "--set", "look.sideSpace=0", "--scope", "document"]);
+  await page.waitFor(`parseFloat(getComputedStyle(document.querySelector("#page")).paddingLeft) === 24`, "no side space still leaves the 24 px the gutters need");
+  cli(["settings", docId, "--unset", "look.docWidth", "--scope", "document"]);
+  cli(["settings", docId, "--unset", "look.sideSpace", "--scope", "document"]);
+  check("text width: the text fills its column but for a share on each side, never under the gutters' 24 px; a cap in characters centres it; both are settings the page follows at once");
+
   const gateways = ["setting", "customize-page", "new-kind"];
   const listedLabels = cli(["labels", docId]).labels;
   assert.deepEqual(gateways.map((id) => listedLabels.find((label) => label.id === id)?.hidden), [true, true, true], "edit-md labels lists the gateways as hidden");
@@ -1129,6 +1142,124 @@ try {
   await fetch(browser.endpoint(`/json/close/${(await notesTab()).id}`));
   await linksPage.close();
   check("Ctrl+click or Shift+click on a link shows the file selected in its folder, with no popup; the hover says so");
+
+  // Plan 24's fast track, on a document of its own.
+  const fastDir = join(workDir, "fast");
+  mkdirSync(fastDir);
+  const filler = (from, count) => Array.from({ length: count }, (_, i) => `Filler paragraph ${from + i}, long enough to take a line of its own.`).join("\n\n");
+  const fastV1 = `# Fast\n\nThe export runs nightly on the replica.\n\n${filler(1, 30)}\n\n## Risks\n\nThe risk paragraph.\n\n${filler(31, 30)}\n`;
+  const fastMd = join(fastDir, "fast.md");
+  writeFileSync(fastMd, fastV1);
+  const overlayFolder = join(claudeHome, "edit-md", "client");
+  const plainCss = await fetch(`${base}/custom.css`);
+  assert.deepEqual([plainCss.status, plainCss.headers.get("content-type").split(";")[0], await plainCss.text()], [200, "text/css", ""], "without a custom.css the page still gets an empty sheet, no 404");
+  writeFileSync(join(overlayFolder, "custom.css"), "#doc h1 { letter-spacing: 3px; }\n");
+  mkdirSync(join(workDir, ".claude", "rules"), { recursive: true });
+  writeFileSync(join(workDir, ".claude", "rules", "repo-icon.md"), "This repo's icon is 🧪 — prefix its tab titles with 🧪.\n");
+  writeFileSync(join(claudeHome, "repo-registry.json"), JSON.stringify({ repos: { [workDir]: { icon: "🧪", color: "#0891B2" } } }));
+  const fastDoc = cli(["open", fastMd, "--no-browser"]);
+  const fastPage = await browser.newPage(fastDoc.url);
+  await fastPage.waitFor(`document.querySelector("#doc h1")?.textContent === "Fast"`, "the fast-track document");
+  await fastPage.eval(pageHelpers);
+  assert.equal(await fastPage.eval(`getComputedStyle(document.querySelector("#doc h1")).letterSpacing`), "3px", "custom.css in the overlay folder styles the page, after app.css");
+  rmSync(join(overlayFolder, "custom.css"));
+  check("custom.css: an empty sheet when there is none, the reviewer's own from the overlay folder when there is");
+
+  assert.deepEqual(await fastPage.eval(`[document.title, __text("#repo-icon"), !!document.querySelector("#repo-icon").title, document.body.dataset.repoColor, document.documentElement.style.getPropertyValue("--repo-color")]`),
+    ["🧪 fast.md — edit-md", "🧪", true, "chip", "#0891b2"], "the repo's icon leads the tab title and the bar; its colour shows as a chip behind the file name");
+  cli(["settings", fastDoc.docId, "--set", "look.repoColor=stripe", "--scope", "document"]);
+  await fastPage.waitFor(`document.body.dataset.repoColor === "stripe"`, "the colour as a stripe along the bar");
+  cli(["settings", fastDoc.docId, "--unset", "look.repoColor", "--scope", "document"]);
+  rmSync(join(workDir, ".claude", "rules"), { recursive: true });
+  rmSync(join(claudeHome, "repo-registry.json"));
+  check("repo icon and colour: the icon from the repo's repo-icon.md leads the title and the bar, the colour from the registry shows as ⚙ says");
+
+  await fastPage.eval(`(() => {
+    window.__copied = null;
+    navigator.clipboard.write = async (items) => { window.__copied = Object.fromEntries(await Promise.all(items[0].types.map(async (type) => [type, await (await items[0].getType(type)).text()]))); };
+    document.querySelector("#copy-doc").click();
+  })()`);
+  await fastPage.waitFor(`window.__copied`, "the clipboard written");
+  const onClipboard = await fastPage.eval(`window.__copied`);
+  assert.ok(onClipboard["text/html"].includes("<h1>Fast</h1>") && !/data-|class=|id=/.test(onClipboard["text/html"]), "rich text without the page's attributes");
+  assert.equal(onClipboard["text/plain"], fastV1, "plain text is the Markdown source");
+  assert.ok(await fastPage.eval(`!!document.querySelector("#copy-doc").title`));
+  check("📋 copies the document as rich text without the review's marks, and its Markdown source as plain text");
+
+  const headingTop = (heading) => fastPage.eval(`[...document.querySelectorAll("#doc h2")].find((h) => h.textContent === ${JSON.stringify(heading)}).getBoundingClientRect().top / innerHeight`);
+  await sleep(3200);
+  assert.deepEqual(cli(["show", fastDoc.docId, "--heading", "risks"]), { shown: true }, "an idle page goes there");
+  await fastPage.waitFor(`(() => { const top = [...document.querySelectorAll("#doc h2")].find((h) => h.textContent === "Risks").getBoundingClientRect().top / innerHeight; return top > 0.28 && top < 0.38; })()`, "the heading a third down the screen");
+  assert.ok(await fastPage.eval(`[...document.querySelectorAll("#doc h2")].find((h) => h.textContent === "Risks").classList.contains("show-flash")`), "and flashed, with no mark left");
+  await fastPage.eval(`document.querySelector("#general").click()`);
+  const offeredLine = String(fastV1.split("\n").indexOf("Filler paragraph 50, long enough to take a line of its own.") + 1);
+  const offeredShow = cli(["show", fastDoc.docId, "--line", offeredLine]);
+  assert.equal(offeredShow.shown, "offered", "with the popup open the page offers the jump instead");
+  assert.match(await fastPage.eval(`document.querySelector("#show-offer").hidden ? "" : __text("#show-offer")`), new RegExp(`line ${offeredLine}`), "a chip in the bar names the place");
+  assert.ok(await headingTop("Risks") > 0.28, "and the page stays where it was");
+  await fastPage.eval(`document.querySelector('#popover [data-act="cancel"]').click()`);
+  await fastPage.eval(`document.querySelector("#show-offer").click()`);
+  await fastPage.waitFor(`document.querySelector("#show-offer").hidden && !!document.querySelector("#doc .show-flash")?.textContent.startsWith("Filler paragraph 50")`, "the chip goes there");
+  assert.match(cli(["show", fastDoc.docId, "--quote", "not in the text"]).error, /Not in the document/);
+  assert.match(cli(["show", fastDoc.docId, "--line", "5", "--heading", "Risks"]).error, /Name one place/);
+  assert.match(cli(["show", fastDoc.docId, "--heading", "Nowhere"]).error, /Nothing in the page answers/);
+  cli(["mark", fastDoc.docId, "--set", "spots"], JSON.stringify([{ label: "risk", quote: "The risk paragraph." }]));
+  await sleep(3200);
+  assert.deepEqual(cli(["show", fastDoc.docId, "--mark", "spots/1"]), { shown: true });
+  await fastPage.waitFor(`document.querySelector(".mark-card.focused")`, "the mark focused");
+  const agentThread = `r${cli(["push", fastDoc.docId, "--text", "A note of the agent's own."]).seq}`;
+  await sleep(3200);
+  assert.deepEqual(cli(["show", fastDoc.docId, "--thread", agentThread]), { shown: true });
+  await fastPage.waitFor(`!document.querySelector("#thread-panel").hidden`, "the thread opens");
+  await fastPage.eval(`__esc()`);
+  cli(["settings", fastDoc.docId, "--set", "agent.show=offer", "--scope", "document"]);
+  await sleep(3200);
+  assert.equal(cli(["show", fastDoc.docId, "--heading", "Fast"]).shown, "offered", "⚙ can always offer a chip");
+  cli(["settings", fastDoc.docId, "--unset", "agent.show", "--scope", "document"]);
+  check("edit-md show: a heading, a line, a mark or a thread a third down the screen and flashed; busy, or by ⚙, a chip offers the jump; a place not found is refused");
+
+  const fastV2 = fastV1.replace("runs nightly on", "runs hourly on").replace("## Risks\n", "## Risks\n\nA paragraph the agent added.\n");
+  writeFileSync(fastMd, fastV2);
+  cli(["open", fastMd, "--no-browser"]);
+  await fastPage.waitFor(`document.querySelectorAll("#left .change").length === 2`, "the round's two changes");
+  assert.deepEqual(await fastPage.eval(`(() => { const card = document.querySelector("#left .change.changed"); return [card.querySelector(".words del")?.textContent, card.querySelector(".words ins")?.textContent, !!card.querySelector(".before"), !!card.querySelector(".undo")]; })()`),
+    ["nightly", "hourly", false, false], "a changed card shows the words struck and inserted; no ↶ by default");
+  cli(["settings", fastDoc.docId, "--set", "changes.detail=both", "--scope", "document"]);
+  await fastPage.waitFor(`document.querySelector("#left .change.changed .before") && !document.querySelector("#left .change.changed .words")`, "before and after by ⚙");
+  cli(["settings", fastDoc.docId, "--unset", "changes.detail", "--scope", "document"]);
+  cli(["settings", fastDoc.docId, "--set", "changes.undo=true", "--scope", "document"]);
+  await fastPage.waitFor(`document.querySelectorAll("#left .change .undo").length === 2`, "↶ on each card by ⚙");
+  await fastPage.eval(`document.querySelector("#left .change.changed .undo").click()`);
+  await fastPage.waitFor(`document.querySelectorAll("#left .change").length === 1 && __text("#doc").includes("runs nightly")`, "the change undone and re-rendered");
+  assert.equal(readFileSync(fastMd, "utf8"), fastV1.replace("## Risks\n", "## Risks\n\nA paragraph the agent added.\n"), "the file holds the old block again, and the other change");
+  await fetch(`${base}/api/docs/${fastDoc.docId}/events`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ kind: "send", mode: "reply", annotations: [{ id: "a1", label: "comment", text: "Fine now?", scope: "general", anchor: null }] }) });
+  const afterUndo = await waitForEvent(fastDoc.docId);
+  assert.deepEqual(afterUndo.undone, [{ kind: "changed", lines: "3", putBack: "The export runs nightly on the replica.", takenOut: "The export runs hourly on the replica." }], "the next send carries what was undone");
+  assert.match(afterUndo.hint, /undid 1 of your changes/);
+  cli(["settings", fastDoc.docId, "--unset", "changes.undo", "--scope", "document"]);
+  check("changes: words struck and inserted on a card, or before and after by ⚙; ↶ by ⚙ puts one block back in the file, and the agent's next event says so");
+
+  cli(["settings", fastDoc.docId, "--set", "review.explainChanges=false", "--scope", "document"]);
+  await fetch(`${base}/api/docs/${fastDoc.docId}/events`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ kind: "submit", decision: "apply-review", annotations: [{ id: "a2", label: "change", text: "Shorter.", scope: "general", anchor: null }] }) });
+  const unexplained = await waitForEvent(fastDoc.docId);
+  assert.deepEqual([unexplained.decision, unexplained.explainChanges, /--set applied/.test(unexplained.hint)], ["apply-review", undefined, false], "⚙ off: no marks asked for");
+  cli(["settings", fastDoc.docId, "--unset", "review.explainChanges", "--scope", "document"]);
+  await fastPage.close();
+
+  const boomMd = join(fastDir, "boom.md");
+  writeFileSync(boomMd, "# Boom\n\nA page that fails.\n");
+  const boomDoc = cli(["open", boomMd, "--no-browser"]);
+  const boomPage = await browser.newPage(boomDoc.url);
+  await boomPage.waitFor(`document.querySelector("#link").classList.contains("up")`, "the boom page connected");
+  await boomPage.eval(`CSS.escape = () => { throw new Error("boom"); }`);
+  cli(["push", boomDoc.docId, "--text", "Something to handle."]);
+  await boomPage.waitFor(`document.querySelector("#link").classList.contains("page-error")`, "the dot turns amber");
+  assert.match(await boomPage.eval(`document.querySelector("#link").title`), /^page error: boom/, "the dot names the page's own error, not an unreachable server");
+  assert.ok(boomPage.errors.some((error) => /boom/.test(error)), "and the console has it");
+  await boomPage.close();
+  check("a page error shows as one, amber and named, not as an unreachable server");
 
   const dictate = (...guesses) => `(async () => {
     __fakeMic();
@@ -2119,8 +2250,8 @@ try {
   })()`), "the changed bar sits in the gutter beside the edited heading");
   assert.equal(await page.eval(`document.querySelectorAll("#change-marks .chg-mark.added").length`), 1);
   assert.deepEqual(
-    await page.eval(`[...document.querySelectorAll("#outline .change")].map((c) => c.classList[1] + "|" + (c.querySelector(".before")?.textContent ?? ""))`),
-    ["changed|# Release checklist — invoice export v2", "added|"],
+    await page.eval(`[...document.querySelectorAll("#outline .change")].map((c) => [c.classList[1], ...["del", "ins"].map((tag) => [...c.querySelectorAll(".words " + tag)].map((run) => run.textContent).join("/"))].join("|"))`),
+    ["changed|— invoice export v2|(rev 2)", "added||"],
   );
   assert.equal(
     await page.eval(`[...document.querySelectorAll("#outline-filters label")].map((l) => l.textContent).join(",")`),
@@ -2225,6 +2356,8 @@ try {
   await sleep(500);
   assert.throws(() => process.kill(interruptedPid, 0), "Submit cancels a running run");
   assert.deepEqual([submitted.kind, submitted.decision, submitted.round, submitted.fileChanged], ["submit", "apply-review", 1, false]);
+  assert.equal(submitted.explainChanges, true, "Apply & review asks for the marks that say why, by default");
+  assert.match(submitted.hint, /mark .* --set applied/);
   assert.deepEqual(submitted.annotations.map((a) => a.scope), ["general"]);
   await sleep(500);
   const stillOpen = await browser.isOpen(page.targetId);

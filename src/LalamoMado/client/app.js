@@ -2,7 +2,7 @@ import { TextIndex, describe, resolve, findQuote } from "./anchor.js";
 import * as api from "./api.js";
 import { renderDiagrams } from "./diagrams.js";
 import { rebuildOutline, renderOutlineBadges, markCurrentSection } from "./outline.js";
-import { setChanges, paintChangeMarks } from "./changes.js";
+import { bindChanges, setChanges, paintChangeMarks } from "./changes.js";
 import { restorePaneWidths } from "./panes.js";
 import { loadPreferences, onPreferenceChange, preference, reloadPreferences, savePreference } from "./prefs.js";
 import { placePopup, keepPopupBox, resetPopupBox, keepSelectionInView, closePlaceMenu } from "./popup.js";
@@ -19,6 +19,7 @@ import { bindThreads, closeThreadView, openThreadCard, openThreadPanel, progress
 import { bindMarks, applyMarkMessage, locateMarks, markAt, markHighlights, paintMarkTicks, markCount } from "./marks.js";
 import { bindChats, chatActivity, closeChatsMenu, isPinned, noteClosed, noteOpened, renderChats, restoreChats, savedChats, togglePin } from "./chats.js";
 import { prepareLinks, linkPaths, unlinkPaths } from "./links.js";
+import { bindShow, showTarget } from "./show.js";
 import { setLabels, allLabels, labelFor, labelIdsOf, highlightOf, highlightNames, renderChips, markChips, insertTag } from "./labels.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -46,6 +47,7 @@ const ui = {
   general: $("#general"),
   seek: $("#seek"),
   file: $("#file"),
+  repoIcon: $("#repo-icon"),
   link: $("#link"),
   banner: $("#banner"),
   outlineToggle: $("#outline-toggle"),
@@ -148,7 +150,8 @@ async function loadDocument({ first }) {
 Click: show it in its folder`;
   showSavedAt(new Date(view.savedAt));
   showBuild(view);
-  document.title = `${isDevBuild() ? "[dev] " : ""}${view.fileName} — edit-md`;
+  showRepo(view);
+  document.title = `${titlePrefix()}${view.fileName} — edit-md`;
   ui.doc.innerHTML = view.html;
   prepareLinks(ui.doc);
   if (preference("links.paths", true)) linkPaths(ui.doc, view.paths);
@@ -158,6 +161,22 @@ Click: show it in its folder`;
   // Diagrams arrive later and change the text; re-anchoring is just another harmless re-render.
   renderDiagrams(ui.doc).then(() => ui.doc.querySelector("pre.mermaid") && reindex());
 }
+
+// The repo's emoji leads the tab title, so windows from several repos tell apart before any text is read.
+const titlePrefix = () => `${isDevBuild() ? "[dev] " : ""}${state.view.repoIcon ? `${state.view.repoIcon} ` : ""}`;
+
+function showRepo(view) {
+  ui.repoIcon.textContent = view.repoIcon ?? "";
+  ui.repoIcon.hidden = !view.repoIcon;
+  showRepoColor();
+}
+
+function showRepoColor() {
+  const color = state.view?.repoColor;
+  document.documentElement.style.setProperty("--repo-color", color ?? "transparent");
+  document.body.dataset.repoColor = color ? preference("look.repoColor", "chip") : "off";
+}
+onPreferenceChange("look.repoColor", showRepoColor);
 
 function showFileName() {
   const { path, fileName } = state.view;
@@ -830,7 +849,7 @@ function endReview(outcome) {
       el("p", { className: "muted", textContent: "The agent takes it from here in the chat. You can close this tab." }),
     ]),
   );
-  document.title = `${isDevBuild() ? "[dev] " : ""}Submitted — ${state.view.fileName}`;
+  document.title = `${titlePrefix()}Submitted — ${state.view.fileName}`;
 }
 
 async function onInbox(messages, isReplay) {
@@ -838,6 +857,7 @@ async function onInbox(messages, isReplay) {
   let settingsChanged = false;
   let labelsChanged = false;
   let marksChanged = false;
+  const shows = [];
   for (const message of messages) {
     if (message.kind === "reload") {
       shouldReload = true;
@@ -850,6 +870,7 @@ async function onInbox(messages, isReplay) {
     else if (message.kind === "setting") settingsChanged = true;
     else if (message.kind === "fix" && !isReplay) offerFix(message);
     else if (message.kind === "launched" && !isReplay) noteLaunched(message.launched);
+    else if (message.kind === "show" && !isReplay) shows.push(message.show);
     else if (message.kind === "marks" || message.kind === "unmark") {
       applyMarkMessage(message);
       marksChanged = true;
@@ -867,6 +888,7 @@ async function onInbox(messages, isReplay) {
   relocate();
   render();
   if (isReplay) return;
+  for (const target of shows) showTarget(target);
   if (messages.some((m) => m.kind === "marks")) toast(`The agent marked the document: ${markCount()} mark${markCount() === 1 ? "" : "s"} in the left pane.`);
   for (const message of messages.filter((m) => m.kind === "reply")) {
     const id = CSS.escape(threadIdOf(message));
@@ -911,9 +933,10 @@ function markSeen(ids) {
   save();
 }
 
+/** @param why while up: a page error, which turns the dot amber. */
 function onLink(up, why) {
-  ui.link.className = `link ${up ? "up" : "down"}`;
-  ui.link.title = up ? "connected to edit-md" : why;
+  ui.link.className = `link ${up ? (why ? "page-error" : "up") : "down"}`;
+  ui.link.title = why ?? "connected to edit-md";
 }
 
 function el(tag, props = {}, children = []) {
@@ -1184,6 +1207,27 @@ document.addEventListener("keydown", (event) => {
 });
 
 ui.file.addEventListener("click", () => openPath(null));
+$("#copy-doc").addEventListener("click", () => copyDocument());
+
+// Rich text for a mail and Markdown for a chat or an editor; the clipboard is written within the click, the source arriving as it loads.
+async function copyDocument() {
+  const copy = ui.doc.cloneNode(true);
+  for (const frontMatter of copy.querySelectorAll("pre.front-matter")) frontMatter.remove();
+  // A diagram's SVG styles itself by its own ids and classes, so only the page's attributes go.
+  for (const node of [copy, ...copy.querySelectorAll("*")].filter((node) => !node.closest("svg")))
+    for (const name of node.getAttributeNames()) if (name.startsWith("data-") || name === "class" || name === "id") node.removeAttribute(name);
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/html": new Blob([copy.innerHTML], { type: "text/html" }),
+        "text/plain": api.fetchSource().then((source) => new Blob([source], { type: "text/plain" })),
+      }),
+    ]);
+    toast("Copied: rich text to paste into a mail, Markdown into a chat or an editor.");
+  } catch (error) {
+    toast(`Not copied: ${error.message}`, true);
+  }
+}
 onPreferenceChange("bar.fullPath", () => showFileName());
 onPreferenceChange("links.paths", (on) => {
   if (on) linkPaths(ui.doc, state.view.paths);
@@ -1247,11 +1291,37 @@ function showCompact(compact) {
 showCompact(preference("annotations.compact", false));
 ui.compact.addEventListener("change", () => savePreference("pc", "annotations.compact", ui.compact.checked));
 onPreferenceChange("annotations.compact", showCompact);
+function showTextWidth() {
+  const width = preference("look.docWidth", 0);
+  document.documentElement.style.setProperty("--doc-width", width > 0 ? `${width}ch` : "none");
+  document.documentElement.style.setProperty("--side-space", `${preference("look.sideSpace", 8)}%`);
+}
+showTextWidth();
+onPreferenceChange("look.docWidth", showTextWidth);
+onPreferenceChange("look.sideSpace", showTextWidth);
 ui.repliesOnly.checked = preference("annotations.repliesOnly", false);
 ui.repliesOnly.addEventListener("change", () => savePreference("pc", "annotations.repliesOnly", ui.repliesOnly.checked));
 onPreferenceChange("annotations.repliesOnly", (repliesOnly) => {
   ui.repliesOnly.checked = repliesOnly;
   renderAnnotations();
+});
+bindChanges({
+  undo: async (index) => {
+    try {
+      await api.undoChange(index, state.view.hash);
+      toast("Undone: the block reads as before. The agent hears of it with your next send or submit.");
+    } catch (error) {
+      toast(error.message, true);
+    }
+  },
+});
+bindShow({
+  busy: () => !ui.popover.hidden || document.activeElement === replyBox.textarea,
+  threadRange: (id) =>
+    state.annotations.some((annotation) => annotation.id === id) || state.replies.some((reply) => threadIdOf(reply) === id)
+      ? { range: state.located.get(id)?.range ?? state.replies.find((reply) => threadIdOf(reply) === id && reply.located)?.located.range ?? null }
+      : null,
+  openThread: (id) => openThreadPanel(id),
 });
 bindSettings({
   onPopupReset: () => toast("Kept popup positions are reset."),
@@ -1300,6 +1370,17 @@ bindStamps({
 window.addEventListener("resize", () => paintPoints());
 // Late layout shifts (images, diagrams, fonts) move the gutter marks without a resize.
 new ResizeObserver(() => paintPoints()).observe(ui.doc);
+
+// A list item whose own text wraps reads as a paragraph and gets room around it; one-line items stay packed.
+function spaceWrappingItems() {
+  for (const item of ui.doc.querySelectorAll("li:not(:has(> p))")) {
+    const nested = [...item.children].filter((child) => child.matches("ul, ol"));
+    const ownHeight = item.getBoundingClientRect().height - nested.reduce((sum, list) => sum + list.getBoundingClientRect().height, 0);
+    item.classList.toggle("wraps", ownHeight > 1.5 * parseFloat(getComputedStyle(item).lineHeight));
+  }
+}
+// Outside the observer's callback: the room it adds resizes the document, which would otherwise report a loop.
+new ResizeObserver(() => requestAnimationFrame(spaceWrappingItems)).observe(ui.doc);
 
 // On a narrow screen the pane stacks above the document, so it starts collapsed there; on a wide one it keeps the reviewer's choice.
 const narrow = matchMedia("(max-width: 860px)");

@@ -14,6 +14,7 @@ namespace LalamoMado.Server;
 public static class ReviewServer
 {
     static readonly TimeSpan MaxLongPoll = TimeSpan.FromSeconds(55);
+    static readonly TimeSpan ShowAnswerWait = TimeSpan.FromSeconds(10);
     static readonly FileExtensionContentTypeProvider ContentTypes = new();
 
     public static string OverlayDirectory => Path.Combine(BuildChannel.Current.UserFilesDirectory, "client");
@@ -62,6 +63,14 @@ public static class ReviewServer
             OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
         });
 
+        // The reviewer's look, loaded after app.css: an empty sheet when there is none, so the page never logs a 404 for it.
+        app.MapGet("/custom.css", (HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "no-cache";
+            var custom = clientFiles.GetFileInfo(CustomStylesheet);
+            return custom.Exists ? Results.File(custom.PhysicalPath!, "text/css; charset=utf-8") : Results.Text("", "text/css; charset=utf-8");
+        });
+
         app.MapGet("/", (DocumentRegistry registry) => Results.Content(IndexPage(registry), "text/html; charset=utf-8"));
         // The shell lives at /d/{docId}/ so relative links and images in the markdown resolve beside the file.
         app.MapGet("/d/{docId}/{**relative}", (string docId, string? relative, DocumentRegistry registry, HttpContext http) =>
@@ -101,6 +110,9 @@ public static class ReviewServer
 
         api.MapGet("/docs/{docId}", (string docId, DocumentRegistry registry) =>
             registry.Find(docId) is { } d ? Results.Ok(d.ServeView(instance, serveFolder)) : Results.NotFound());
+
+        api.MapGet("/docs/{docId}/source", (string docId, DocumentRegistry registry) =>
+            registry.Find(docId) is { } d ? Results.Text(d.Source, "text/plain; charset=utf-8") : Results.NotFound());
 
         api.MapGet("/docs/{docId}/labels", (string docId, DocumentRegistry registry, CommentLabels labels) =>
             registry.Find(docId) is { } d ? Results.Ok(labels.For(d.Path, d.SessionLabels)) : Results.NotFound());
@@ -192,6 +204,29 @@ public static class ReviewServer
             return Results.NoContent();
         });
 
+        // The reviewer's ↶ on a change: put back as it was, with no AI in the path; the agent hears of it with its next event.
+        api.MapPost("/docs/{docId}/undo", (string docId, UndoRequest request, DocumentRegistry registry) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (document.Submitted)
+                return Results.Conflict(new { error = "This review is already submitted." });
+            try
+            {
+                var undone = document.UndoChange(request.Index, request.Hash);
+                document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Reload, DateTimeOffset.Now));
+                return Results.Ok(undone);
+            }
+            catch (UndoRefusal refusal)
+            {
+                return Results.Conflict(new { error = refusal.Message });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Results.Conflict(new { error = $"Could not write the file: {e.Message}" });
+            }
+        });
+
         api.MapGet("/docs/{docId}/threads/{id}", (string docId, string id, DocumentRegistry registry) =>
             registry.Find(docId)?.Threads.View(id) is { } thread ? Results.Ok(thread) : Results.NotFound(new { error = $"No thread {id} in {docId}." }));
 
@@ -207,8 +242,8 @@ public static class ReviewServer
         api.MapPost("/docs/{docId}/unmark", (string docId, UnmarkRequest request, DocumentRegistry registry) =>
             registry.Find(docId) is { } document ? Results.Ok(new { dropped = document.Unmark(request.Set) }) : Results.NotFound(new { error = $"Unknown doc {docId}" }));
 
-        api.MapPost("/docs/{docId}/events", (string docId, BrowserEvent browserEvent, DocumentRegistry registry, DelegatedRuns runs, SendButtons buttons, Glossary glossary) =>
-            registry.Find(docId) is { } document ? AcceptBrowserEvent(registry, document, browserEvent, runs, buttons, glossary) : Results.NotFound());
+        api.MapPost("/docs/{docId}/events", (string docId, BrowserEvent browserEvent, DocumentRegistry registry, DelegatedRuns runs, SendButtons buttons, Glossary glossary, Preferences preferences) =>
+            registry.Find(docId) is { } document ? AcceptBrowserEvent(registry, document, browserEvent, runs, buttons, glossary, preferences) : Results.NotFound());
 
         // Only the page's own polls carry a tab id; anything else may read the inbox but never counts as a tab.
         api.MapGet("/docs/{docId}/inbox", async (string docId, long? after, int? timeout, string? tab, DocumentRegistry registry, HttpContext http) =>
@@ -265,6 +300,48 @@ public static class ReviewServer
                 MarkdownRendering.ToHtml(push.Text), threadId, push.Quote));
             document.Threads.RecordReply(threadId ?? $"r{message.Seq}", push.Text.Trim(), push.Quote, message.At);
             return Results.Ok(new { message.Seq, BrowserConnected = browserConnected });
+        });
+
+        // The agent shows the reviewer a place: the page scrolls there and flashes it, or offers the jump while the reviewer is busy.
+        api.MapPost("/docs/{docId}/show", async (string docId, ShowRequest request, DocumentRegistry registry) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (!document.BrowserConnected)
+                return Results.Conflict(new { error = $"No tab shows {docId}: `open` it first." });
+            ShowTarget target;
+            try
+            {
+                target = document.ShowTargetFor(request);
+            }
+            catch (ShowRefusal refusal)
+            {
+                return Results.BadRequest(new { error = refusal.Message });
+            }
+            var (id, answer) = document.AwaitShow();
+            document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Show, DateTimeOffset.Now, Show: target with { Id = id }));
+            ShowAnswer answered;
+            try
+            {
+                answered = await answer.WaitAsync(ShowAnswerWait, stopping);
+            }
+            catch (Exception e) when (e is TimeoutException or OperationCanceledException)
+            {
+                document.ForgetShow(id);
+                return Results.Ok(new { shown = "unanswered", hint = "The page did not answer within 10 s: its tab may be asleep." });
+            }
+            return answered.Outcome switch
+            {
+                ShowOutcomes.Shown => Results.Ok(new { shown = true }),
+                ShowOutcomes.Offered => Results.Ok(new { shown = "offered", hint = "The reviewer is busy, or wants a chip: the bar offers the jump." }),
+                _ => Results.BadRequest(new { error = answered.Error ?? "The page found nothing there." }),
+            };
+        });
+
+        api.MapPost("/docs/{docId}/shown", (string docId, ShowAnswer answer, DocumentRegistry registry) =>
+        {
+            registry.Find(docId)?.AnswerShow(answer);
+            return Results.NoContent();
         });
 
         // The page opens what it names exactly, with no AI in the path (plan 22); the agent hears of it afterwards.
@@ -440,6 +517,8 @@ public static class ReviewServer
     }
 
     const string ModelsKey = "delegated.models";
+    const string CustomStylesheet = "custom.css";
+    const string ExplainChangesKey = "review.explainChanges";
     const int MostLaunchedAtOnce = 8;
 
     static LaunchResult Launch(DocumentRegistry registry, ReviewDocument document, Openers openers, string[] named, bool reveal, string serveFolder, string baseUrl)
@@ -490,7 +569,7 @@ public static class ReviewServer
 
     static string? KnownEffort(string? effort) => RunPlan.Efforts.Contains(effort) ? effort : null;
 
-    static IResult AcceptBrowserEvent(DocumentRegistry registry, ReviewDocument document, BrowserEvent browserEvent, DelegatedRuns runs, SendButtons buttons, Glossary glossary)
+    static IResult AcceptBrowserEvent(DocumentRegistry registry, ReviewDocument document, BrowserEvent browserEvent, DelegatedRuns runs, SendButtons buttons, Glossary glossary, Preferences preferences)
     {
         if (document.Submitted)
             return Results.Conflict(new { error = "This review is already submitted." });
@@ -563,13 +642,17 @@ public static class ReviewServer
                     : located.Length == 0 ? Decisions.Approve : Decisions.ApplyReview;
                 document.Submitted = true;
                 document.Runs.CancelAll();
+                var explain = decision == Decisions.ApplyReview && located.Length > 0
+                    && preferences.View(document.Path).Effective(ExplainChangesKey).Value?.GetValue<bool>() != false;
                 raised = registry.Raise(document, EventKinds.Submit, e => e with
                 {
                     Decision = decision,
                     Annotations = located,
                     FileChanged = document.FileChangedOnDisk(),
                     Glossary = GlossaryFor(glossary, document, located),
-                    Hint = Decisions.FollowUp[decision].Replace("{path}", document.Path).Replace("{docId}", docId),
+                    ExplainChanges = explain ? true : null,
+                    Hint = Decisions.FollowUp[decision].Replace("{path}", document.Path).Replace("{docId}", docId)
+                        + (explain ? $"; once it is open, mark why each change was made: `mark {docId} --set applied`, one mark per annotation you acted on, in its label, its note saying what you did and naming it (a3)" : ""),
                 });
                 break;
             default:

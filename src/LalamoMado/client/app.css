@@ -117,6 +117,15 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .link { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
 .link.up { background: var(--ok); }
 .link.down { background: var(--bad); }
+.link.page-error { background: #d97706; }
+#repo-icon { flex: none; font-size: 16px; cursor: help; }
+#copy-doc { flex: none; padding: 2px 6px; font-size: 13px; line-height: 1.2; }
+#show-offer { flex: none; max-width: 42ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-color: var(--accent); background: var(--reply-bg); font-size: 13px; }
+.show-flash { border-radius: 4px; animation: show-flash 4s ease-out; }
+@keyframes show-flash { 0%, 50% { box-shadow: 0 0 0 3px var(--accent); background-color: var(--reply-bg); } 100% { box-shadow: 0 0 0 3px transparent; } }
+body[data-repo-color="chip"] #file { padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--repo-color) 30%, transparent); }
+body[data-repo-color="stripe"] #bar { box-shadow: inset 0 -4px 0 var(--repo-color); }
+body[data-repo-color="tint"] :is(#left, #side) { background: color-mix(in srgb, var(--repo-color) 8%, var(--surface)); }
 
 #outline-toggle { padding: 2px 8px; font-size: 15px; line-height: 1.2; }
 #outline-toggle[aria-expanded="true"] { border-color: var(--accent); }
@@ -191,6 +200,10 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .change .now, .change .before { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .change .before { margin-top: 3px; padding-left: 6px; border-left: 2px solid var(--bad); color: var(--muted); white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 11px; -webkit-line-clamp: 3; }
 
+.change .head .undo { margin-left: auto; padding: 0 6px; font-size: 13px; line-height: 1.3; }
+.change .words { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.change .words ins { text-decoration: none; background: color-mix(in srgb, var(--ok) 28%, transparent); border-radius: 2px; }
+.change .words del { color: var(--bad); }
 #changes-toggle { font-size: 12px; padding: 2px 8px; }
 #changes-toggle[aria-pressed="true"] { border-color: var(--accent); }
 #change-marks { position: absolute; inset: 0; pointer-events: none; }
@@ -211,7 +224,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .chg-flash { animation: chg-flash 1.4s ease-out; }
 @keyframes chg-flash { from { background-color: var(--reply-bg); } }
 
-#page { position: relative; padding: 24px 24px 120px; }
+#page { position: relative; padding: 24px max(24px, var(--side-space, 8%)) 120px; }
 #marks { position: absolute; inset: 0; pointer-events: none; }
 .mark-point {
   position: absolute;
@@ -539,7 +552,8 @@ body.alt-down #popover .labels button.open-chip { background-color: transparent;
 ::highlight(anno-active) { background-color: var(--anno-active); }
 ::highlight(mark-quiet) { background-color: color-mix(in srgb, var(--text) 8%, transparent); }
 
-.markdown { max-width: 110ch; margin: 0 auto; }
+.markdown { max-width: var(--doc-width, none); margin: 0 auto; }
+.markdown li.wraps { margin-block: 0.5em; }
 .markdown h1 { font-size: 1.8em; line-height: 1.25; margin: 0.2em 0 0.6em; }
 .markdown h2 { font-size: 1.3em; margin: 1.6em 0 0.5em; padding-bottom: 0.2em; border-bottom: 1px solid var(--border); }
 .markdown h3 { font-size: 1.1em; margin: 1.4em 0 0.4em; }

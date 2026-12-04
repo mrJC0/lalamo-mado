@@ -33,6 +33,9 @@ public static class Commands
           edit-md mark <docId> --set NAME               highlight spans in the page; JSON on stdin: [{label, quote, note, lines?, focus?}]
                                                         a new NAME adds a set, a NAME in use replaces that set
           edit-md unmark <docId> (NAME | --all)         drop a set of marks, or all of them
+          edit-md show <docId> (--line N | --quote TEXT | --heading TEXT | --mark NAME[/n] | --thread ID)
+                                                        scroll the page to a place and flash it, or offer the jump
+                                                        while the reviewer is busy → {shown: true | "offered"}
           edit-md status                                server + open docs
           edit-md events [docId]                        every event so far, delivered or not
           edit-md stop                                  shut the server down
@@ -68,6 +71,7 @@ public static class Commands
                 "skills" => await Skills(Arguments.Parse(rest, "ran")),
                 "mark" => await Mark(Arguments.Parse(rest)),
                 "unmark" => await Unmark(Arguments.Parse(rest, "all")),
+                "show" => await Show(Arguments.Parse(rest)),
                 "status" => await Relay(client => client.GetAsync("/api/status")),
                 "events" => await Events(Arguments.Parse(rest)),
                 "stop" => await Stop(),
@@ -336,6 +340,14 @@ public static class Commands
         if (docId is null || (set is null) == !args.Has("all"))
             throw new UsageException("Usage: edit-md unmark <docId> (NAME | --all)");
         return Relay(client => client.PostAsync($"/api/docs/{Uri.EscapeDataString(docId)}/unmark", new UnmarkRequest(set)));
+    }
+
+    static Task<int> Show(Arguments args)
+    {
+        var docId = args.Positional.FirstOrDefault()
+            ?? throw new UsageException("Usage: edit-md show <docId> (--line N | --quote TEXT | --heading TEXT | --mark NAME[/n] | --thread ID)");
+        return Relay(client => client.PostAsync($"/api/docs/{Uri.EscapeDataString(docId)}/show",
+            new ShowRequest(args.Int("line"), args.Value("quote"), args.Value("heading"), args.Value("mark"), args.Value("thread"))));
     }
 
     static Task<int> Events(Arguments args)
