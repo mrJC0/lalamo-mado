@@ -92,7 +92,7 @@ As run (2026-12-04): `/implement` built steps 1–8 in one go after the review, 
 - From review (2026-12-04, a1–a6): step 0 added and built in the review itself — see step 0.
 - From review (2026-12-04, a7): ↶ behind a ⚙ switch, off by default.
 - From the try on a throwaway page (2026-12-04, a3): "everything works" — `show` to the table, the word cards and ↶ on a removed list item among them.
-- From the same try (a1), next and not built: 📋 for a selection — the selected part as rich text, and its Markdown from the server by the selection's source span.
+- From the same try (a1), next and not built: 📋 for a selection — the selected part as rich text, and its Markdown from the server by the selection's source span; planned in 25.
 
 ### As built — deviations (2026-12-04)
 - **Step 1:** the page error stays on the dot, amber, until a reload, and its title says to reload; the plan had only the title, which the next good poll would have wiped within 25 s.
