@@ -11,6 +11,7 @@ Today's review works over a single file, which hides how far a single edit reach
 
 **Parked 2026-11-30:** kept in the background while the review editor is honed (see 01, *Next*).
 Round 1's single-file items — the path in the top bar, a click opening its folder, AI-free links between files — moved to plan 22.
+Rounds 4 and 6's single-file items — undoing one change, and marks saying why each change happened — moved to plan 24 (2026-12-04).
 
 ## Ideas so far (round 1, raw — more to follow)
 - Merge the two approaches: the single-file review, where dictation is the precision input, and a view of the repo as one thing.

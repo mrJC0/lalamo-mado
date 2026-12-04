@@ -40,7 +40,7 @@ It becomes part of the edit-md skill, used only when that disagreement shows; no
 - an exception in `onMessages` or `onCaughtUp` goes to `console.error`, and the dot's title says *page error: <message>*, so the next occurrence names its cause without the watcher.
 
 ## Tasks
-- [ ] `client/api.js`: the split above.
+- [ ] `client/api.js`: the split above — moved to plan 24, step 1 (2026-12-04); the rest waits until it fails to name a cause.
 - [ ] `edit-md debug <docId>` (`Cli/Commands.cs`): the server launches the browser with a free debugging port (`BrowserLauncher`, which knows the profile and the browser); the CLI attaches over `ClientWebSocket` and prints one JSON line per finding, exiting when the tab closes.
 - [ ] Skill (`onboarding/skills/edit-md/SKILL.md`): a short section *When the page says the server is gone*, with the trigger and the steps above.
 - [ ] `roundtrip.mjs`: a handler that throws shows *page error*, not *unreachable*; `debug` logs a thrown exception and a refused request from a test page.

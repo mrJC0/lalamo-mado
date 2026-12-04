@@ -15,6 +15,7 @@ A passage from an old version can be brought back into the head.
 "AI writer" is a working name (see *Open*, 1).
 
 **Parked 2026-11-30:** kept in the background while the review editor is honed (see 01, *Next*).
+**Scooped 2026-12-04:** Copy, the word diff (as the Changes list's detail) and ↶ on a change moved to plan 24 for the review page; the writer reuses `WordDiff` and ↶ when it resumes.
 
 This resurrects, in part, what 01 lists as a non-goal — "a WYSIWYG AI-powered editor / live synchronizer" — and the parked `ideas/block-document-orchestration.md` (rewrite in place, an edit log diffed as it comes).
 It does so without blocks or several sessions: whole versions of one file, one session.

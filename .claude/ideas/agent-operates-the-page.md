@@ -6,6 +6,8 @@ created: 2026-12-03
 # The agent operates the page — scroll first, then seams for ad hoc changes
 
 > **Draft for talking over.** Nothing here is decided.
+>
+> **Scooped 2026-12-04:** rung 1 with single stops, the repo icon and colour, and `custom.css` moved to plan 24; the rest stays here.
 
 ## The seed (2026-12-03)
 Let the agent act on the open page from behind, asked from the session's chat or from a comment in the page.
