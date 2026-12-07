@@ -72,6 +72,8 @@ async function openPage(port, url) {
     const message = JSON.parse(m.data);
     pending.get(message.id)?.(message);
   });
+  // The page is the window you are in, or dictation would wait for you (⚙ dictation.pauseInBackground).
+  ws.send(JSON.stringify({ id: ++lastId, method: "Emulation.setFocusEmulationEnabled", params: { enabled: true } }));
   const evaluate = (expression) => {
     const id = ++lastId;
     ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));

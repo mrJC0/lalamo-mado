@@ -120,6 +120,19 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .chats-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; gap: 2px; width: 320px; max-height: 60vh; overflow: auto; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .chats-menu button { display: flex; align-items: center; gap: 4px; width: 100%; border: none; text-align: left; font-size: 12px; }
 .chats-menu button:hover { background: var(--reply-bg); }
+/* A chip's hover card: over the menu, under the full-screen choosers; it never takes the pointer, so leaving the chip closes it. */
+#chat-peek { position: fixed; z-index: 35; width: min(420px, calc(100vw - 16px)); padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); font-size: 12px; pointer-events: none; }
+#chat-peek .peek-label { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+#chat-peek .peek-meta, #chat-peek .peek-state, #chat-peek .peek-hint { margin-top: 2px; font-size: 11px; color: var(--muted); }
+#chat-peek .peek-state { margin-top: 6px; }
+#chat-peek .peek-turn { margin-top: 6px; }
+#chat-peek .peek-who { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+#chat-peek .peek-turn.agent .peek-who { color: var(--accent); }
+#chat-peek .peek-text { max-height: 10em; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+#chat-peek .peek-turn.agent .peek-text { padding: 4px 6px; border-radius: 6px; background: var(--reply-bg); white-space: normal; }
+#chat-peek .peek-text > :first-child { margin-top: 0; }
+#chat-peek .peek-text > :last-child { margin-bottom: 0; }
+#chat-peek .peek-text.clipped { mask-image: linear-gradient(to bottom, black 70%, transparent); }
 #thread-panel .pin { border: none; background: transparent; padding: 2px 6px; opacity: 0.45; }
 #thread-panel .pin[aria-pressed="true"] { opacity: 1; }
 #saved-at { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -481,6 +494,7 @@ body.alt-down #popover .labels button.open-chip { background-color: transparent;
 .place-toggle { font-size: 12px; }
 #popover .mic[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: #fff; animation: mic-pulse 1.4s ease-in-out infinite; }
 #popover .mic-language { font-size: 11px; padding: 2px 6px; }
+#popover .mic.paused, .thread-reply .mic.paused { border: 1px dashed var(--bad); background: rgb(229 72 77 / 0.12); }
 #popover .fix { font-size: 12px; }
 #popover .fix-suggestion { padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--reply-bg); font-size: 13px; cursor: auto; }
 #popover .fix-suggestion[hidden] { display: none; }

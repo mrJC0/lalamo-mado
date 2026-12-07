@@ -35,7 +35,7 @@ export function restoreChats(saved) {
 
 /**
  * @param list every chat: { id, icons, text, comment, quote, lines, lastSendAt, lastSentAt, firstReplyAt, lastReplyAt, firstLine,
- * startedByAgent, waiting, mayEdit }.
+ * lastFollowUp: {text, at}, lastReply: {html, at}, startedByAgent, waiting, mayEdit }.
  */
 export function renderChats(list) {
   chats = list;
@@ -87,6 +87,7 @@ export function closeChatsMenu() {
 }
 
 const openingCountsAsReturn = () => preference("chats.openingCountsAsReturn", false);
+const hoverPreview = () => preference("chats.hoverPreview", true);
 
 /** The last time you came back to it; a chat you never touched counts from the agent's first reply. */
 function activityOf(chat) {
@@ -158,7 +159,7 @@ function render() {
   if (!ready) return;
   const { byId, pinnedShown, row, hidden } = sync();
   const flashing = [...landedAt].filter(([, at]) => Date.now() - at < FLASH_MS).map(([id]) => id);
-  const content = JSON.stringify({ pinnedShown, row, hidden: hidden.map((chat) => chat.id), chats: [...byId.values()].map(chipFace), panelChatId, menuOpen, flashing });
+  const content = JSON.stringify({ pinnedShown, row, hidden: hidden.map((chat) => chat.id), chats: [...byId.values()].map(chipFace), panelChatId, menuOpen, flashing, peeks: hoverPreview() });
   strip.classList.toggle("has-chats", byId.size > 0);
   // Most renders of the page change nothing here, and rebuilding would replay a landing chip's flash.
   if (content === rendered) return;
@@ -168,6 +169,7 @@ function render() {
   nodes.push(...row.map((id) => (id ? chip(byId.get(id), { pinned: false, flash: flashing.includes(id) }) : el("span", { className: "chat-slot" }))));
   if (hidden.length) nodes.push(moreBox(hidden));
   strip.replaceChildren(...nodes);
+  followPeek();
 }
 
 const chipFace = (chat) => ({ ...chat, activity: activityOf(chat), unread: unread(chat), pinned: isPinned(chat.id) });
@@ -175,8 +177,9 @@ const chipFace = (chat) => ({ ...chat, activity: activityOf(chat), unread: unrea
 function chip(chat, { pinned, flash }) {
   const node = el("div", { className: ["chat-chip", pinned && "pinned", chat.id === panelChatId && "open", chat.mayEdit && "may-edit", flash && "flash"].filter(Boolean).join(" ") });
   node.dataset.thread = chat.id;
-  const open = el("button", { type: "button", className: "chip-open", title: hoverOf(chat) }, face(chat));
+  const open = el("button", { type: "button", className: "chip-open", title: hoverPreview() ? "" : hoverOf(chat) }, face(chat));
   open.addEventListener("click", () => openChat(chat.id));
+  peekOnHover(open, chat.id, "below");
   const pin = el("button", { type: "button", className: "chip-pin", textContent: "📌", title: pinned ? "Unpin: the chat goes back among the others" : "Pin: the chat stays at the front and is never pushed out" });
   pin.setAttribute("aria-pressed", String(pinned));
   pin.addEventListener("click", () => togglePin(chat.id));
@@ -184,24 +187,28 @@ function chip(chat, { pinned, flash }) {
   return node;
 }
 
+// With the hover card on, the card says what 🤖, ⏳ and ● mean, so they carry no title of their own to pop up over it.
 function face(chat) {
+  const titled = !hoverPreview();
   const parts = [];
-  if (chat.startedByAgent) parts.push(el("span", { className: "chip-agent", textContent: "🤖", title: `Started by the agent${chat.firstLine ? `: ${chat.firstLine}` : ""}` }));
+  if (chat.startedByAgent) parts.push(el("span", { className: "chip-agent", textContent: "🤖", title: titled ? agentMarkMeaning(chat) : "" }));
   if (chat.icons) parts.push(el("span", { className: "chip-icons", textContent: chat.icons }));
   parts.push(el("span", { className: "chip-text", textContent: chat.text }));
-  const mark = stateMark(chat);
-  if (mark) parts.push(mark);
+  const state = stateOf(chat);
+  if (state) parts.push(el("span", { className: `chip-state ${state.className}`, textContent: state.icon, title: titled ? state.meaning : "" }));
   return parts;
 }
 
-function stateMark(chat) {
-  if (chat.waiting) return el("span", { className: "chip-state waiting", textContent: "⏳", title: "Waiting for the answer to your latest send" });
-  if (unread(chat)) return el("span", { className: "chip-state unread", textContent: "●", title: "A reply you have not opened" });
+const agentMarkMeaning = (chat) => `Started by the agent${chat.firstLine ? `: ${chat.firstLine}` : ""}`;
+
+function stateOf(chat) {
+  if (chat.waiting) return { className: "waiting", icon: "⏳", meaning: "Waiting for the answer to your latest send" };
+  if (unread(chat)) return { className: "unread", icon: "●", meaning: "A reply you have not opened" };
   return null;
 }
 
 function hoverOf(chat) {
-  const sent = chat.lastSentAt ? `your last send ${new Date(chat.lastSentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "you have not sent into it";
+  const sent = chat.lastSentAt ? `your last send ${clock(chat.lastSentAt)}` : "you have not sent into it";
   return [chat.comment || chat.quote || "From the agent", [chat.id, chat.lines && `L${chat.lines}`, sent].filter(Boolean).join(" · "), "Click opens the chat"].join("\n");
 }
 
@@ -218,9 +225,10 @@ function moreBox(hidden) {
   if (menuOpen) {
     const menu = el("div", { className: "chats-menu", role: "menu" });
     for (const chat of hidden) {
-      const item = el("button", { type: "button", role: "menuitem", title: hoverOf(chat) }, face(chat));
+      const item = el("button", { type: "button", role: "menuitem", title: hoverPreview() ? "" : hoverOf(chat) }, face(chat));
       item.dataset.thread = chat.id;
       item.addEventListener("click", () => openChat(chat.id));
+      peekOnHover(item, chat.id, "left");
       menu.append(item);
     }
     box.append(menu);
@@ -230,8 +238,84 @@ function moreBox(hidden) {
 
 function openChat(id) {
   menuOpen = false;
+  hidePeek();
   callbacks.open(id);
 }
+
+// The hover card (⚙ chats.hoverPreview): at once, unlike a title, the chip's whole label, your last follow-up and the agent's last reply.
+const peek = document.body.appendChild(el("div", { id: "chat-peek", hidden: true, role: "tooltip" }));
+const PEEK_GAP = 6;
+const PEEK_MARGIN = 8;
+let peeking = null;
+
+function peekOnHover(node, id, side) {
+  const show = () => showPeek(node, id, side);
+  node.addEventListener("pointerenter", show);
+  node.addEventListener("focus", show);
+  node.addEventListener("pointerleave", hidePeek);
+  node.addEventListener("blur", hidePeek);
+}
+
+function showPeek(anchor, id, side) {
+  const chat = chats.find((candidate) => candidate.id === id);
+  if (!chat || !hoverPreview()) return hidePeek();
+  peeking = { id, side };
+  peek.replaceChildren(...peekContent(chat));
+  peek.hidden = false;
+  placePeek(anchor, side);
+  for (const text of peek.querySelectorAll(".peek-text")) text.classList.toggle("clipped", text.scrollHeight > text.clientHeight + 1);
+}
+
+function hidePeek() {
+  peeking = null;
+  peek.hidden = true;
+}
+
+/** A render replaces the chips: the card follows the new one under the pointer, with what just changed, or goes. */
+function followPeek() {
+  if (!peeking) return;
+  const { id, side } = peeking;
+  const anchor = [...strip.querySelectorAll(`[data-thread="${CSS.escape(id)}"] .chip-open, .chats-menu [data-thread="${CSS.escape(id)}"]`)].find((node) => node.matches(":hover, :focus-visible"));
+  if (anchor) showPeek(anchor, id, side);
+  else hidePeek();
+}
+
+function placePeek(anchor, side) {
+  const box = anchor.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = peek;
+  const besideFits = side === "left" && box.left - PEEK_GAP - width >= PEEK_MARGIN;
+  const left = besideFits ? box.left - PEEK_GAP - width : Math.min(Math.max(PEEK_MARGIN, box.left), innerWidth - width - PEEK_MARGIN);
+  const top = besideFits ? Math.min(box.top, innerHeight - height - PEEK_MARGIN) : box.bottom + PEEK_GAP;
+  peek.style.left = `${Math.max(PEEK_MARGIN, left)}px`;
+  peek.style.top = `${Math.max(PEEK_MARGIN, top)}px`;
+}
+
+function peekContent(chat) {
+  const icons = [chat.startedByAgent && "🤖", chat.icons].filter(Boolean).join("");
+  const parts = [
+    el("div", { className: "peek-label", textContent: [icons, chat.text].filter(Boolean).join(" ") }),
+    el("div", { className: "peek-meta", textContent: metaOf(chat) }),
+  ];
+  const turns = [
+    chat.lastFollowUp && { by: "you", at: chat.lastFollowUp.at, body: el("div", { className: "peek-text", textContent: chat.lastFollowUp.text }) },
+    chat.lastReply && { by: "agent", at: chat.lastReply.at, body: Object.assign(el("div", { className: "peek-text" }), { innerHTML: chat.lastReply.html }) },
+  ].filter(Boolean).sort((a, b) => a.at - b.at);
+  for (const turn of turns) {
+    const who = turn.by === "you" ? "You" : unread(chat) ? "Agent · not opened yet" : "Agent";
+    parts.push(el("div", { className: `peek-turn ${turn.by}` }, [el("div", { className: "peek-who", textContent: `${who} · ${clock(turn.at)}` }), turn.body]));
+  }
+  const state = chat.waiting && stateOf(chat);
+  if (state) parts.push(el("div", { className: "peek-state", textContent: `${state.icon} ${state.meaning}` }));
+  parts.push(el("div", { className: "peek-hint", textContent: "Click opens the chat" }));
+  return parts;
+}
+
+function metaOf(chat) {
+  const sent = chat.lastSentAt ? `your last send ${clock(chat.lastSentAt)}` : chat.startedByAgent ? "started by the agent" : "you have not sent into it";
+  return [chat.id, chat.lines && `L${chat.lines}`, sent].filter(Boolean).join(" · ");
+}
+
+const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 function el(tag, props = {}, children = []) {
   const node = Object.assign(document.createElement(tag), props);
@@ -248,6 +332,10 @@ new ResizeObserver(() => {
 }).observe(strip);
 onPreferenceChange("chats.agentThreads", () => render());
 onPreferenceChange("chats.openingCountsAsReturn", () => render());
+onPreferenceChange("chats.hoverPreview", () => {
+  hidePeek();
+  render();
+});
 document.addEventListener("pointerdown", (event) => {
   if (menuOpen && !event.target.closest(".chats-more-box")) closeChatsMenu();
 });

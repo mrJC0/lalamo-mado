@@ -40,6 +40,10 @@ let knownValue = "";
 let endRun = () => {};
 // While Chrome dictates, the recording that keeps the sound for Local in the dictated box's take.
 let tapping = null;
+// ⚙ dictation.pauseInBackground: only the window you are in listens. Leaving it pauses dictation, the words already heard still landing,
+// and coming back picks it up again in the same box, so several review windows never all write down what you say elsewhere.
+let pausedBox = null;
+const PAUSED_TITLE = "Dictation paused: this window is not the one you are in. It listens again when you come back.";
 
 /**
  * Call once with every box that takes dictation: { textarea, mic, language, isOpen, sources }.
@@ -84,7 +88,13 @@ export function bindMic({ boxes: dictationBoxes, onProblem }) {
     restartDictation();
   });
   onHotkeysChange(() => {
-    for (const box of boxes) box.mic.title = micTitle();
+    for (const box of boxes) if (box !== pausedBox) box.mic.title = micTitle();
+  });
+  window.addEventListener("blur", leaveFront);
+  window.addEventListener("focus", comeToFront);
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? leaveFront() : inFront() && comeToFront()));
+  onPreferenceChange("dictation.pauseInBackground", () => {
+    if (!pauseInBackground() && pausedBox) resume();
   });
   loadLocalStatus().then(() => {
     for (const box of boxes) if (box.isOpen()) showControls(box);
@@ -115,6 +125,7 @@ function showControls(box) {
 
 /** A box is closing: drop whatever is still being recognized, so it never lands in the next comment. Without a box, whichever is listening. */
 export function stopDictation(box) {
+  if (!box || pausedBox === box) clearPause();
   if (box && dictatedBox !== box) return;
   dictationWanted = false;
   dictatedBox?.mic.setAttribute("aria-pressed", "false");
@@ -154,7 +165,43 @@ function stopTapping() {
   tapping = null;
 }
 
+const pauseInBackground = () => preference("dictation.pauseInBackground", true);
+const inFront = () => document.hasFocus() && document.visibilityState === "visible";
+
+function leaveFront() {
+  if (!pauseInBackground() || !dictationWanted) return;
+  const box = dictatedBox;
+  finishDictation();
+  pause(box);
+}
+
+function comeToFront() {
+  if (pausedBox) resume();
+}
+
+function pause(box) {
+  clearPause();
+  pausedBox = box;
+  box.mic.classList.add("paused");
+  box.mic.title = PAUSED_TITLE;
+}
+
+function clearPause() {
+  if (!pausedBox) return;
+  pausedBox.mic.classList.remove("paused");
+  pausedBox.mic.title = micTitle();
+  pausedBox = null;
+}
+
+function resume() {
+  const box = pausedBox;
+  clearPause();
+  if (box.isOpen()) startDictation(box);
+}
+
 function startDictation(box) {
+  // Started in a window you are not in, by ⚙ "dictate as soon as a comment opens" or the agent opening a chat: it waits for you.
+  if (pauseInBackground() && !inFront()) return pause(box);
   loadGlossary();
   if (engine() === "local") return startLocally(box);
   const SpeechRecognition = Recognition();

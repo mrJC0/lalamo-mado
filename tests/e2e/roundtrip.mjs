@@ -129,6 +129,8 @@ class Page {
     await this.send("Runtime.enable");
     await this.send("Page.enable");
     await this.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    // Every test page is the window you are in, or dictation would wait for you (⚙ dictation.pauseInBackground).
+    await this.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   }
 
   #onMessage(message) {
@@ -915,6 +917,16 @@ try {
     box.value = ${JSON.stringify(text)};
     box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
   })()`);
+  const peekAt = (selector) => chatsPage.eval(`(() => {
+    const anchor = document.querySelector('${selector}');
+    anchor.dispatchEvent(new PointerEvent("pointerenter"));
+    const card = document.querySelector("#chat-peek");
+    if (card.hidden) return null;
+    const text = (part) => card.querySelector(part)?.textContent ?? null;
+    return { title: anchor.title, label: text(".peek-label"), meta: text(".peek-meta"), state: text(".peek-state"),
+      turns: [...card.querySelectorAll(".peek-turn")].map((turn) => [turn.classList.contains("agent") ? "agent" : "you", turn.querySelector(".peek-text").textContent.trim()]) };
+  })()`);
+  const leavePeek = (selector) => chatsPage.eval(`document.querySelector('${selector}').dispatchEvent(new PointerEvent("pointerleave"))`);
   await setStripWidth(530);
   assert.equal(await chatsPage.eval(`document.querySelectorAll("#chats > *").length`), 0, "no strip before the first chat");
   for (const [needle, text] of [["Alpha", "One?"], ["Bravo", "Two?"], ["Charlie", "Three?"]]) {
@@ -924,7 +936,17 @@ try {
   await chatsPage.waitFor(`document.querySelectorAll("#chats .chat-chip").length === 3`, "three chips");
   assert.equal(await slotsOf(), "a1 a2 a3", "each chat takes the next free slot, left to right");
   assert.ok(await chatsPage.eval(`document.querySelector('${chipOf("a1")} .chip-state').textContent === "⏳"`), "⏳ while the answer is still to come");
-  assert.match(await chatsPage.eval(`document.querySelector('${chipOf("a1")} .chip-open').title`), /One\?\na1 · L3 · your last send \d/, "the chip's hover: the comment, id and lines, the last send");
+  const waitingPeek = await peekAt(`${chipOf("a1")} .chip-open`);
+  assert.deepEqual([waitingPeek.title, waitingPeek.label, waitingPeek.turns, waitingPeek.state], ["", "❓ One?", [], "⏳ Waiting for the answer to your latest send"], "hovering a chip shows its card at once, instead of a title: the whole label, and ⏳ said in words");
+  assert.match(waitingPeek.meta, /^a1 · L3 · your last send \d/, "the card's second line: id, lines and the last send");
+  await leavePeek(`${chipOf("a1")} .chip-open`);
+  assert.equal(await chatsPage.eval(`document.querySelector("#chat-peek").hidden`), true, "leaving the chip closes the card");
+  cli(["settings", chatsDoc.docId, "--set", "chats.hoverPreview=false", "--scope", "document"]);
+  await chatsPage.waitFor(`document.querySelector('${chipOf("a1")} .chip-open').title !== ""`, "the browser's own hover by ⚙");
+  assert.match(await chatsPage.eval(`document.querySelector('${chipOf("a1")} .chip-open').title`), /One\?\na1 · L3 · your last send \d/, "by ⚙ the chip's hover is the browser's: the comment, id and lines, the last send");
+  assert.equal(await peekAt(`${chipOf("a1")} .chip-open`), null, "and no card");
+  cli(["settings", chatsDoc.docId, "--unset", "chats.hoverPreview", "--scope", "document"]);
+  await chatsPage.waitFor(`document.querySelector('${chipOf("a1")} .chip-open').title === ""`, "the card again");
   await chatsPage.eval(`__annotate("Delta", 0, "question", "Four?", "send")`);
   await chatsPage.waitFor(`document.querySelector('${chipOf("a4")}')`, "a fourth chat");
   assert.deepEqual([await slotsOf(), await moreText()], ["a4 a2 a3", "+1 ▾"], "with no free slot, a new chat takes the least active one's, which goes under +N ▾");
@@ -951,11 +973,17 @@ try {
   assert.equal(await slotsOf(), "a4 a1 a3", "a follow-up moves nothing");
   cli(["push", chatsDoc.docId, "--to", "a3"], "Because.");
   await chatsPage.waitFor(`!document.querySelector('${chipOf("a3")} .chip-state')`, "⏳ goes with the answer");
+  const answeredPeek = await peekAt(`${chipOf("a3")} .chip-open`);
+  assert.deepEqual([answeredPeek.label, answeredPeek.turns, answeredPeek.state], ["❓ Three?", [["you", "Why?"], ["agent", "Because."]], null], "the card shows your last follow-up and the agent's last reply, in the order they came");
+  await leavePeek(`${chipOf("a3")} .chip-open`);
   const loose = cli(["push", chatsDoc.docId], "A word of my own.");
   const agentChip = chipOf(`r${loose.seq}`);
   await chatsPage.waitFor(`document.querySelector('${agentChip}')`, "the agent's own thread gets a chip");
   assert.equal(await slotsOf(), `r${loose.seq} a1 a3`, "it joins by its time, in the least active chat's slot");
-  assert.ok(await chatsPage.eval(`document.querySelector('${agentChip}').classList.contains("flash") && document.querySelector('${agentChip} .chip-agent').title === "Started by the agent: A word of my own."`), "it lands with a flash, 🤖 saying who started it");
+  assert.ok(await chatsPage.eval(`document.querySelector('${agentChip}').classList.contains("flash") && document.querySelector('${agentChip} .chip-agent').textContent === "🤖"`), "it lands with a flash, marked 🤖");
+  const agentPeek = await peekAt(`${agentChip} .chip-open`);
+  assert.deepEqual([agentPeek.label, agentPeek.meta, agentPeek.turns], ["🤖 A word of my own.", `r${loose.seq} · started by the agent`, [["agent", "A word of my own."]]], "its card says who started it");
+  await leavePeek(`${agentChip} .chip-open`);
   await setStripWidth(690);
   await chatsPage.waitFor(`document.querySelectorAll("#chats .chat-chip").length === 4`, "a fourth slot");
   assert.deepEqual([await slotsOf(), await moreText()], [`r${loose.seq} a1 a3 a4`, "+1 ▾"], "a wider bar fills the new slot with the most active hidden chat");
@@ -976,7 +1004,7 @@ try {
   await chatsPage.waitFor(`document.querySelectorAll("#chats .chat-chip").length === 3`, "three slots after the reload");
   assert.equal(await slotsOf(), beforeReload, "slots survive reloading the tab");
   console.log(`    screenshot ${await chatsPage.screenshot("10b-chat-strip")}`);
-  check("chat strip: a chip per chat in the top bar, slots that never move, +N ▾ for the rest, ⏳ and ●, a send brings a chat back, the agent's own threads with 🤖, width changes, kept over a reload");
+  check("chat strip: a chip per chat in the top bar, slots that never move, +N ▾ for the rest, ⏳ and ●, a send brings a chat back, the agent's own threads with 🤖, width changes, kept over a reload; hovering a chip shows its whole label and the last turns at once, or the browser's title by ⚙");
 
   const [firstChip, secondChip, pinnedChip] = (await slotsOf()).split(" ");
   await chatsPage.eval(`document.querySelector('${chipOf(pinnedChip)} .chip-pin').click()`);
@@ -1460,6 +1488,61 @@ try {
   })()`);
   assert.equal((await event).annotations[0].dictated, true, "Edit on a draft, after a reload, keeps what was spoken");
   check("spoken or typed: the agent gets the spoken parts and the recognizer's other guesses; typed words, tags and an accepted fix are taken at face value");
+
+  // Leaving the window is faked: the page reads document.hasFocus() and the window's blur and focus.
+  const windowFocus = (focused) => `document.hasFocus = () => ${focused}; window.dispatchEvent(new Event("${focused ? "focus" : "blur"}"))`;
+  const micState = `({ pressed: document.querySelector("#popover .mic").getAttribute("aria-pressed"), paused: document.querySelector("#popover .mic").classList.contains("paused"), runs: __sessions.length })`;
+  const leftAndBack = await page.eval(`(async () => {
+    __fakeMic({ lateEnd: true });
+    __select("Watch the error dashboard", 0);
+    await new Promise((r) => setTimeout(r, 50));
+    document.querySelector("#popover .mic").click();
+    __replay([[0, [[false, "the seek"]]]]);
+    ${windowFocus(false)};
+    const ending = __sessions.at(-1).ending;
+    __replay([[0, [[true, "the seek results"]]]]);
+    __endRun();
+    const away = ${micState};
+    ${windowFocus(true)};
+    const back = ${micState};
+    __replay([[0, [[true, " and on"]]]]);
+    delete document.hasFocus;
+    return { ending, away, back, text: ${popupField}.value };
+  })()`);
+  assert.deepEqual(leftAndBack, { ending: true, away: { pressed: "false", paused: true, runs: 1 }, back: { pressed: "true", paused: false, runs: 2 }, text: "the seek results and on" }, "leaving the window pauses dictation, the words already heard still landing; coming back picks it up in the same box");
+  await cancelPopup();
+  cli(["settings", docId, "--set", "dictation.always=true", "--scope", "document"]);
+  await sleep(300);
+  const openedAway = await page.eval(`(async () => {
+    __fakeMic();
+    ${windowFocus(false)};
+    __select("Watch the error dashboard", 0);
+    await new Promise((r) => setTimeout(r, 50));
+    const away = ${micState};
+    ${windowFocus(true)};
+    const back = ${micState};
+    delete document.hasFocus;
+    return { away, back };
+  })()`);
+  assert.deepEqual(openedAway, { away: { pressed: "false", paused: true, runs: 0 }, back: { pressed: "true", paused: false, runs: 1 } }, "a comment that opens while you are elsewhere, with ⚙ dictate-always, waits for you to come back");
+  await cancelPopup();
+  cli(["settings", docId, "--unset", "dictation.always", "--scope", "document"]);
+  cli(["settings", docId, "--set", "dictation.pauseInBackground=false", "--scope", "document"]);
+  await sleep(300);
+  const keptListening = await page.eval(`(async () => {
+    __fakeMic();
+    __select("Watch the error dashboard", 0);
+    await new Promise((r) => setTimeout(r, 50));
+    document.querySelector("#popover .mic").click();
+    ${windowFocus(false)};
+    const away = ${micState};
+    delete document.hasFocus;
+    return away;
+  })()`);
+  assert.deepEqual(keptListening, { pressed: "true", paused: false, runs: 1 }, "by ⚙ dictation keeps listening in the background");
+  await cancelPopup();
+  cli(["settings", docId, "--unset", "dictation.pauseInBackground", "--scope", "document"]);
+  check("dictation listens only in the window you are in: leaving it pauses, coming back resumes in the same box, a box opened meanwhile waits; ⚙ keeps it listening");
 
   const glossaries = [join(claudeHome, "edit-md", "glossary.json"), join(workDir, ".claude", "edit-md", "glossary.json")];
   const [userGlossary, repoGlossary] = glossaries;

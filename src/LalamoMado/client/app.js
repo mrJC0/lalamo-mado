@@ -507,7 +507,8 @@ function chatList() {
     const annotation = state.annotations.find((candidate) => candidate.id === id);
     const thread = threadFor(id);
     const replies = thread.turns.filter((turn) => turn.by === "agent");
-    const sends = thread.turns.filter((turn) => turn.by === "reviewer").map((turn) => turn.at);
+    const followUps = thread.turns.filter((turn) => turn.by === "reviewer");
+    const sends = followUps.map((turn) => turn.at);
     const labels = annotation ? labelIdsOf(annotation).map(labelFor) : [];
     const firstLine = replies[0] && firstLineOf(replies[0].html);
     return {
@@ -524,6 +525,8 @@ function chatList() {
       firstReplyAt: replies[0]?.at,
       lastReplyAt: replies.at(-1)?.at,
       firstLine,
+      lastFollowUp: followUps.length ? { text: followUps.at(-1).text, at: followUps.at(-1).at } : null,
+      lastReply: replies.length ? { html: replies.at(-1).html, at: replies.at(-1).at } : null,
       startedByAgent: !annotation?.askedAt,
       waiting: !!thread.awaitingSince || thread.run?.state === "waiting" || thread.run?.state === "answering",
       mayEdit: !!thread.mayEdit,
