@@ -7,7 +7,7 @@ Follow it top to bottom; every step is checkable.
 | where | what | size |
 |---|---|---|
 | `~/.claude/skills/edit-md/SKILL.md` | the personal skill — text only | ~6 KB |
-| `~/.claude/bin/edit-md/` | the self-contained `edit-md` binary + `client/` (the browser page, incl. vendored mermaid) + `tour/` (the hands-on tour's pages and the agent's guide, for `/edit-md tour`) + `profiles/` (one dedicated browser profile per session, created on use, pruned after 14 idle days) + `prefs.json` (the page's settings) and `last-seen/` (the version of each document the reviewer last saw, for the diff; dropped after 30 days unseen), both kept across reinstalls + `runtimes/` (Whisper's native libraries, used only after the optional local dictation below; nearly all of it the CUDA one) | ~55 MB + ~560 MB + profile |
+| `~/.claude/bin/edit-md/` | the self-contained `edit-md` binary + `client/` (the browser page, incl. vendored mermaid and Shiki) + `tour/` (the hands-on tour's pages and the agent's guide, for `/edit-md tour`) + `profiles/` (one dedicated browser profile per session, created on use, pruned after 14 idle days) + `prefs.json` (the page's settings) and `last-seen/` (the version of each document the reviewer last saw, for the diff; dropped after 30 days unseen), both kept across reinstalls + `runtimes/` (Whisper's native libraries, used only after the optional local dictation below; nearly all of it the CUDA one) | ~55 MB + ~560 MB + profile |
 
 `~/.claude` is `%USERPROFILE%\.claude` on Windows, or `$CLAUDE_CONFIG_DIR` if set.
 

@@ -239,6 +239,7 @@ Claude (Opus 4.8, then Opus 5.5) co-wrote it throughout: the design plans, the c
 ## Third-party
 
 Mermaid 12.1.0 is vendored in `src/LalamoMado/client/vendor/` under its MIT license.
+Shiki 4.6.1 is vendored there too, as one file made by `scripts/vendor-shiki.ps1`, with the licences of everything it bundles (all MIT).
 Markdig and Whisper.net come from NuGet.
 The Whisper models and NVIDIA's CUDA runtime DLLs are downloaded only on the opt-in install, each SHA-256 checked, under their own licenses.
 

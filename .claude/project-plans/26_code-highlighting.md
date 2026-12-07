@@ -27,7 +27,7 @@ Nothing about reviewing code changes: quotes, `lines`, stamps, marks and the cha
 - **📋 is the core's:** the rich copy writes each token's colour inline from what the page shows before `cleanedHtml` strips the classes, so every variant copies with its colours.
 
 ### Shiki, vendored
-- Shiki ships as many ES modules and the page has no build step, so a single-file bundle is made once at dev time (esbuild) and committed in `client/vendor/` beside mermaid, with its licence (MIT) and the command that made it.
+- Shiki ships as many ES modules and the page has no build step, so a single-file bundle is made once at dev time (esbuild) and committed in `client/vendor/` beside mermaid, with its licence (MIT) and the command that made it: `scripts/vendor-shiki.ps1`, the only place that needs npm.
 - The JavaScript regex engine, not Oniguruma's WebAssembly: one file less; checked against each shipped language when vendoring.
 - Languages: JSON, Bash and shell, PowerShell, C#, JavaScript and TypeScript, YAML, XML and HTML, CSS, SQL, diff, Markdown, Python; others when asked. Shiki does not guess a language.
 
@@ -35,8 +35,13 @@ Nothing about reviewing code changes: quotes, `lines`, stamps, marks and the cha
 - Its prebuilt browser file with the common languages, plus PowerShell if that set leaves it out, committed beside it with its licence (BSD-3-Clause).
 
 ## Steps & gates
-1. **Vendor Shiki.** The bundle with the languages above, VS Code's two themes and the JavaScript engine.
+1. ✅ **Vendor Shiki.** The bundle with the languages above, VS Code's two themes and the JavaScript engine.
    *Gate:* each shipped language highlights a sample in a scratch page with no console error; the bundle's size is noted here. If it disappoints, highlight.js becomes the default and Shiki waits.
+   *Done 2026-12-07:* `client/vendor/shiki-4.6.1.min.js` (esbuild 0.28.2) and its `.LICENSE`, 23 packages, all MIT.
+   1.0 MB, 170 KB gzipped, a fifth of mermaid.
+   In headless Chrome, all 14 languages and 7 aliases painted in both themes with no console error: import 18 ms, highlighter 19 ms, the 21 samples twice 0.34 s, a language's first block 30–90 ms as its grammar compiles.
+   Java comes along, embedded by the XML grammar.
+   Shiki stays the default.
 2. **The adapter, the core and Shiki.** `client/code.js` and `client/highlighters/shiki.js`; ⚙ `look.codeHighlighter`, its choices from the adapters found, `shiki` by default, `off` always there; code in the agent's replies, in the thread panel and the chip's hover card, painted the same way.
    *Gate* (`roundtrip.mjs`): a JSON, a PowerShell and a C# fence get coloured spans, a bare fence and front matter get none; a document without code requests nothing; a quote across a keyword and a string inside code arrives with its exact `lines`; a stamp on the code block still takes the whole block; a test adapter that changes the text leaves its block plain; `off` leaves every fence plain, live.
 3. **highlight.js, the second variant.** `client/highlighters/highlightjs.js`.
