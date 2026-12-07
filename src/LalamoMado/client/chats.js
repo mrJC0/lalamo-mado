@@ -2,6 +2,7 @@
 // A shown chip keeps its slot; only which chats are shown changes. A chat comes back into a slot when you come back to it,
 // taking a free slot or the least active chat's, which goes under +N ▾. 📌 keeps a chat at the front, before a thin rule.
 
+import { paintCode } from "./code.js";
 import { onPreferenceChange, preference } from "./prefs.js";
 
 const strip = document.querySelector("#chats");
@@ -261,6 +262,7 @@ function showPeek(anchor, id, side) {
   if (!chat || !hoverPreview()) return hidePeek();
   peeking = { id, side };
   peek.replaceChildren(...peekContent(chat));
+  paintCode(peek);
   peek.hidden = false;
   placePeek(anchor, side);
   for (const text of peek.querySelectorAll(".peek-text")) text.classList.toggle("clipped", text.scrollHeight > text.clientHeight + 1);

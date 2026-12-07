@@ -1,6 +1,7 @@
 import { TextIndex, describe, resolve, findQuote } from "./anchor.js";
 import * as api from "./api.js";
 import { onSystemThemeChange, redrawDiagrams, renderDiagrams } from "./diagrams.js";
+import { paintCode, showCodeTheme, unpaintCode } from "./code.js";
 import { rebuildOutline, renderOutlineBadges, markCurrentSection } from "./outline.js";
 import { bindChanges, setChanges, paintChangeMarks } from "./changes.js";
 import { restorePaneWidths } from "./panes.js";
@@ -90,6 +91,7 @@ const state = {
 
 await loadPreferences();
 showTheme();
+showCodeTheme();
 bindHotkeys();
 const nameGeneralKey = () => (ui.general.title = withKey("A comment on the document as a whole", "comment.general"));
 onHotkeysChange(() => {
@@ -159,8 +161,9 @@ Click: show it in its folder`;
   if (first) restore();
   setChanges(view.changes ?? []);
   reindex();
-  // Diagrams arrive later and change the text; re-anchoring is just another harmless re-render.
+  // Diagrams and painted code arrive later and change the text nodes; re-anchoring is just another harmless re-render.
   renderDiagrams(ui.doc).then(() => ui.doc.querySelector("pre.mermaid") && reindex());
+  paintCode(ui.doc).then((painted) => painted && reindex());
 }
 
 // The repo's emoji leads the tab title, so windows from several repos tell apart before any text is read.
@@ -1366,9 +1369,19 @@ function showTheme() {
 const redrawInTheme = () => redrawDiagrams(ui.doc).then(() => ui.doc.querySelector("pre.mermaid") && reindex());
 onPreferenceChange("look.theme", () => {
   showTheme();
+  showCodeTheme();
   redrawInTheme();
 });
-onSystemThemeChange(() => preference("look.theme", "system") === "system" && redrawInTheme());
+onSystemThemeChange(() => {
+  showCodeTheme();
+  if (preference("look.theme", "system") === "system") redrawInTheme();
+});
+onPreferenceChange("look.codeTheme", showCodeTheme);
+// Another highlighter paints every block anew: the document's, and the replies' in the panes, the thread views and the chips' hover cards.
+onPreferenceChange("look.codeHighlighter", async () => {
+  if (unpaintCode(document.body)) reindex();
+  if (await paintCode(document.body)) reindex();
+});
 
 function showTextWidth() {
   const width = preference("look.docWidth", 0);

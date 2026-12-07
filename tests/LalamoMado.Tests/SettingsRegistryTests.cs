@@ -5,7 +5,8 @@ namespace LalamoMado.Tests;
 public sealed class SettingsRegistryTests
 {
     static readonly Setting[] Registered = SettingsRegistry.For(new DictationStatus(true, [new("turbo", "Turbo", true), new("large-v3", "Large v3", false)], null, null),
-        [new("good", "👍", "Looks good", Hotkey: 5), new("comment", "💬", "Comment"), new("insert", "➕", "Insert here", Point: true), new("setting", "⚙️", "Setting", Hidden: true)]);
+        [new("good", "👍", "Looks good", Hotkey: 5), new("comment", "💬", "Comment"), new("insert", "➕", "Insert here", Point: true), new("setting", "⚙️", "Setting", Hidden: true)],
+        CodeHighlighters.Choices([("shiki", """export const name = "Shiki";""")]));
 
     static Setting Named(string key) => SettingsRegistry.Find(Registered, key);
 

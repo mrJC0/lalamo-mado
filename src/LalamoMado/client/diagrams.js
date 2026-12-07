@@ -7,7 +7,7 @@ const systemDark = matchMedia("(prefers-color-scheme: dark)");
 let loading;
 
 /** The page's theme: ⚙'s choice on <html>, else the system's. */
-const pageIsDark = () => (document.documentElement.dataset.theme ?? (systemDark.matches ? "dark" : "light")) === "dark";
+export const pageIsDark = () => (document.documentElement.dataset.theme ?? (systemDark.matches ? "dark" : "light")) === "dark";
 
 export const onSystemThemeChange = (listener) => systemDark.addEventListener("change", listener);
 

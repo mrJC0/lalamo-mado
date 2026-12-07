@@ -442,7 +442,7 @@ public static class ReviewServer
         {
             // Labels are looked up for a document; a file name in the folder stands in for one, as only its folder counts.
             var documentOrStandIn = document?.Path ?? Path.Combine(where ?? Environment.CurrentDirectory, "settings.md");
-            return SettingsRegistry.For(local.Status(), labels.For(documentOrStandIn, document?.SessionLabels).Labels);
+            return SettingsRegistry.For(local.Status(), labels.For(documentOrStandIn, document?.SessionLabels).Labels, CodeHighlighters.Found(clientFiles));
         }
 
         api.MapGet("/settings", (string? docId, string? where, DocumentRegistry registry, Preferences preferences, LocalDictation local, CommentLabels labels) =>

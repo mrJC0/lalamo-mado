@@ -589,6 +589,11 @@ body.alt-down #popover .labels button.open-chip { background-color: transparent;
 .markdown h3 { font-size: 1.1em; margin: 1.4em 0 0.4em; }
 .markdown code { font: 0.9em ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
 .markdown pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow: auto; }
+/* Code blocks in ⚙ look.codeTheme (plan 26): dark as VS Code's editor by default, whatever the page's theme; the highlighter colours the tokens. */
+:root[data-code-theme="dark"] { --code-block-bg: #1e1e1e; --code-block-text: #d4d4d4; }
+:root[data-code-theme="light"] { --code-block-bg: #f1f1ef; --code-block-text: #1d1d1f; }
+.markdown pre:not(.front-matter, .mermaid), .reply pre, #chat-peek pre { background: var(--code-block-bg, var(--code-bg)); color: var(--code-block-text, inherit); }
+.reply pre, #chat-peek pre { padding: 8px 10px; border-radius: 6px; overflow: auto; font: 12px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace; }
 .markdown pre code { background: none; padding: 0; }
 .markdown pre.front-matter { background: none; border: 1px solid var(--border); color: var(--muted); font-size: 0.85em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .markdown pre.mermaid { background: none; text-align: center; padding: 8px 0; }

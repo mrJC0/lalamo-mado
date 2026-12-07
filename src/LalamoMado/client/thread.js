@@ -1,6 +1,7 @@
 // A thread: the reviewer's annotation, the agent's replies and the reviewer's follow-ups, in order.
 // The large panel floats over the upper two thirds of the document column and is the thread's chat; the small card opens from a highlight in the document.
 
+import { paintCode } from "./code.js";
 import { placedBox, documentColumn, underTheBar, lowerThirdTop, COLUMN_MARGIN } from "./floating.js";
 import { keyOf, onHotkeysChange, pressed } from "./hotkeys.js";
 import { onBoxOpened, stopDictation } from "./mic.js";
@@ -132,6 +133,7 @@ export function turnNode(turn) {
     const node = Object.assign(document.createElement("div"), { className: "reply" });
     node.dataset.by = turn.who ?? "session";
     node.innerHTML = turn.html;
+    paintCode(node);
     if (turn.changed) node.append(Object.assign(document.createElement("div"), { className: "reply-changed", textContent: `Changed: ${turn.changed.join(", ")}` }));
     if (turn.note) node.append(Object.assign(document.createElement("div"), { className: "reply-note", textContent: turn.note }));
     node.append(...callbacks.replyExtras(turn));

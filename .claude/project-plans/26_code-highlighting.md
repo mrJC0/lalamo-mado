@@ -23,7 +23,7 @@ Nothing about reviewing code changes: quotes, `lines`, stamps, marks and the cha
 - **Loaded only when a fence names a language the variant knows**, as mermaid loads only for a diagram; a document without such a fence fetches nothing.
 - **A fence without a language stays plain**; front matter and mermaid fences are never touched.
 - **Spans inside our own `<code>`:** its `data-src-*` stay; the text index is rebuilt after painting, as after mermaid, so a quote inside code maps to its exact line.
-- **The theme:** a variant follows `data-theme` and the system — Shiki by its dual themes, highlight.js by its two stylesheets scoped to the theme — and a switch of variant repaints every fence live, without a reload.
+- **The theme:** code blocks take ⚙ *Look* → `look.codeTheme` — **Dark+ by default, whatever the page's theme, as VS Code's editor shows code** (your call, 2026-12-07), or *Follow the page*, or *Light* — set as `data-code-theme` on the page; Shiki colours by its dual themes' variables, highlight.js by its two stylesheets scoped to it; a switch of theme recolours without a repaint, and a switch of variant repaints every fence live, without a reload.
 - **📋 is the core's:** the rich copy writes each token's colour inline from what the page shows before `cleanedHtml` strips the classes, so every variant copies with its colours.
 
 ### Shiki, vendored
@@ -42,8 +42,10 @@ Nothing about reviewing code changes: quotes, `lines`, stamps, marks and the cha
    In headless Chrome, all 14 languages and 7 aliases painted in both themes with no console error: import 18 ms, highlighter 19 ms, the 21 samples twice 0.34 s, a language's first block 30–90 ms as its grammar compiles.
    Java comes along, embedded by the XML grammar.
    Shiki stays the default.
-2. **The adapter, the core and Shiki.** `client/code.js` and `client/highlighters/shiki.js`; ⚙ `look.codeHighlighter`, its choices from the adapters found, `shiki` by default, `off` always there; code in the agent's replies, in the thread panel and the chip's hover card, painted the same way.
+2. ✅ **The adapter, the core and Shiki.** `client/code.js` and `client/highlighters/shiki.js`; ⚙ `look.codeHighlighter`, its choices from the adapters found, `shiki` by default, `off` always there; code in the agent's replies, in the thread panel and the chip's hover card, painted the same way.
    *Gate* (`roundtrip.mjs`): a JSON, a PowerShell and a C# fence get coloured spans, a bare fence and front matter get none; a document without code requests nothing; a quote across a keyword and a string inside code arrives with its exact `lines`; a stamp on the code block still takes the whole block; a test adapter that changes the text leaves its block plain; `off` leaves every fence plain, live.
+   *Done 2026-12-07,* tried on a throwaway page ("looks like a charm"): the gate holds in four e2e checks, Alt+click standing in for the stamp, as both pick the block the same way; ⚙ `look.codeTheme` too, Dark+ by default.
+   The choices come from `Server/CodeHighlighters.cs`; ⚙ lists a highlighter dropped into the overlay after a reload of the page, `edit-md settings` at once.
 3. **highlight.js, the second variant.** `client/highlighters/highlightjs.js`.
    *Gate:* `edit-md settings --set look.codeHighlighter=highlightjs` repaints every fence on an open page without a reload, and back; an adapter file in the overlay folder shows in `edit-md settings` and in ⚙.
 4. **The theme and the copy.**
@@ -70,3 +72,4 @@ Nothing about reviewing code changes: quotes, `lines`, stamps, marks and the cha
 - From review round 1 (2026-12-07, a1): reuse what VS Code already has instead of building our own → Shiki, VS Code's TextMate grammars and themes.
 - From review round 2 (2026-12-07, a1): don't hinge on one library → an adapter with Shiki, highlight.js and off behind ⚙ `look.codeHighlighter`, more variants as files.
 - From review round 3 (2026-12-07): applied silently — *Light+* and *Dark+* approved, the other recommendations unannotated; `draft` → `active`.
+- From the chat (2026-12-07, after step 1's page): Dark+ by default, as it fits the editor; following the page stays one ⚙ choice away (`look.codeTheme`), built in step 2.

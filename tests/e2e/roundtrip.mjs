@@ -1361,6 +1361,93 @@ try {
   await selectionPage.close();
   check("the theme: ⚙ dark on a light system, light on a dark one, the system's otherwise; a diagram is drawn again in it, and when the system changes");
 
+  // Plan 26: fenced code coloured by its language, highlighters behind one adapter.
+  const plainMd = join(fastDir, "plain.md");
+  writeFileSync(plainMd, "# Plain\n\nOnly `inline` code here.\n\n```\nA bare fence.\n```\n\n```mermaid\ngraph TD\n  A --> B\n```\n");
+  const plainDoc = cli(["open", plainMd, "--no-browser"]);
+  const plainPage = await browser.newPage(plainDoc.url);
+  await plainPage.waitFor(`document.querySelector("#doc pre.mermaid svg")`, "the document without a language, its diagram drawn");
+  assert.deepEqual(await plainPage.eval(`performance.getEntriesByType("resource").map((entry) => entry.name).filter((name) => /highlighters|shiki/.test(name))`), [], "a document whose fences name no language fetches no highlighter");
+  await plainPage.close();
+
+  const codeLines = ["---", "title: Code", "---", "# Code", "", "```json", '{ "port": 42562, "dark": true }', "```", "", "```powershell", "$ErrorActionPreference = 'Stop'", "Get-ChildItem -Recurse", "```", "",
+    "```csharp", "public sealed record Setting(string Key, bool Default);", "```", "", "```", "A bare fence.", "```", "", "```mangle", "abc def", "```", ""];
+  const codeMd = join(fastDir, "code.md");
+  writeFileSync(codeMd, codeLines.join("\n"));
+  const lineIn = (text) => codeLines.findIndex((line) => line.includes(text)) + 1;
+  const codeDoc = cli(["open", codeMd, "--no-browser"]);
+  const codePage = await browser.newPage(codeDoc.url);
+  await codePage.waitFor(`document.querySelectorAll("#doc pre[data-painted='shiki']").length === 3`, "the JSON, PowerShell and C# fences painted");
+  await codePage.eval(pageHelpers);
+  const coloursIn = (language) => codePage.eval(`new Set([...document.querySelectorAll("#doc code.language-${language} span")].map((span) => getComputedStyle(span).color)).size`);
+  for (const language of ["json", "powershell", "csharp"]) assert.ok((await coloursIn(language)) >= 3, `${language} in several colours`);
+  assert.equal(await codePage.eval(`document.querySelectorAll("#doc pre.front-matter span, #doc pre > code:not([class]) span, #doc code.language-mangle span").length`), 0, "front matter, a bare fence and a language Shiki does not know stay plain");
+  assert.equal(await codePage.eval(`document.querySelector("#doc code.language-json").textContent`), `${codeLines[lineIn('"port"') - 1]}\n`, "a painted block keeps its text exactly");
+  check("a fence naming its language is painted by Shiki; a bare one, front matter and an unknown language are not; a document with no such fence fetches nothing");
+
+  const keyword = `[...document.querySelectorAll("#doc code.language-csharp span")].find((span) => span.textContent === "public")`;
+  const keywordLook = () => codePage.eval(`[getComputedStyle(${keyword}).color, getComputedStyle(${keyword}.closest("pre")).backgroundColor, ${keyword} === window.__keyword]`);
+  await codePage.eval(`window.__keyword = ${keyword}`);
+  await codePage.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+  await codePage.waitFor(`getComputedStyle(document.body).backgroundColor === "rgb(251, 251, 250)"`, "a light page");
+  assert.deepEqual(await keywordLook(), ["rgb(86, 156, 214)", "rgb(30, 30, 30)", true], "by default code is in Dark+, as in VS Code's editor, even on a light page");
+  cli(["settings", codeDoc.docId, "--set", "look.codeTheme=page", "--scope", "document"]);
+  await codePage.waitFor(`document.documentElement.dataset.codeTheme === "light"`, "code following the light page");
+  assert.deepEqual(await keywordLook(), ["rgb(0, 0, 255)", "rgb(241, 241, 239)", true], "following the page: Light+ on a light one, the same nodes recoloured");
+  await codePage.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+  await codePage.waitFor(`document.documentElement.dataset.codeTheme === "dark"`, "Dark+ once the system turns dark");
+  cli(["settings", codeDoc.docId, "--set", "look.codeTheme=light", "--scope", "document"]);
+  await codePage.waitFor(`document.documentElement.dataset.codeTheme === "light"`, "⚙ light code on a dark page");
+  assert.equal((await keywordLook())[0], "rgb(0, 0, 255)");
+  cli(["settings", codeDoc.docId, "--unset", "look.codeTheme", "--scope", "document"]);
+  await codePage.waitFor(`document.documentElement.dataset.codeTheme === "dark"`, "Dark+ again");
+  await codePage.send("Emulation.setEmulatedMedia", { features: [] });
+  check("code is in Dark+ by default, whatever the page's theme; by ⚙ it follows the page or stays light, recoloured live without a repaint");
+
+  let codeEvent = waitForEvent(codeDoc.docId);
+  await sleep(300);
+  await codePage.eval(`__annotate("ErrorActionPreference = 'Stop'", 0, "question", "Why stop?", "send")`);
+  const [quoteInCode] = (await codeEvent).annotations;
+  assert.deepEqual([quoteInCode.quote, quoteInCode.lines, quoteInCode.exact], ["ErrorActionPreference = 'Stop'", String(lineIn("$ErrorActionPreference")), true], "a quote across a variable, an operator and a string inside code keeps its exact line");
+  const tokenSpot = await codePage.eval(`__centre("Get-ChildItem", 0)`);
+  const ALT_HELD = 1;
+  await codePage.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Alt", code: "AltLeft", windowsVirtualKeyCode: 18, modifiers: ALT_HELD });
+  await codePage.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...tokenSpot, modifiers: ALT_HELD });
+  await codePage.send("Input.dispatchMouseEvent", { type: "mousePressed", ...tokenSpot, button: "left", buttons: 1, clickCount: 1, modifiers: ALT_HELD });
+  await codePage.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...tokenSpot, button: "left", buttons: 0, clickCount: 1, modifiers: ALT_HELD });
+  await codePage.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Alt", code: "AltLeft", windowsVirtualKeyCode: 18 });
+  codeEvent = waitForEvent(codeDoc.docId);
+  await sleep(300);
+  await codePage.eval(`document.querySelector('#popover [data-act="send"]').click()`);
+  const [picked] = (await codeEvent).annotations;
+  assert.deepEqual([picked.scope, picked.lines], ["block", `${lineIn("```powershell")}-${lineIn("Get-ChildItem") + 1}`], "Alt+click on a token takes the whole code block, as a stamp does");
+  cli(["push", codeDoc.docId, "--to", quoteInCode.id], "It fails fast:\n\n```powershell\n$ErrorActionPreference = 'Continue'\n```\n");
+  await codePage.waitFor(`document.querySelector('#annotations [data-id="${quoteInCode.id}"] .reply pre[data-painted="shiki"]')`, "the reply's code painted");
+  check("inside painted code a quote keeps its exact line and Alt+click takes the whole block; code in the agent's reply is painted too");
+
+  const overlayHighlighters = join(claudeHome, "edit-md", "client", "highlighters");
+  mkdirSync(overlayHighlighters, { recursive: true });
+  writeFileSync(join(overlayHighlighters, "mangle.js"), [
+    'export const name = "Mangle, a test that changes the text";',
+    'export const languages = ["json", "mangle"];',
+    "export async function load() {}",
+    'export const paint = (code, language) => [Object.assign(document.createElement("span"), { textContent: language === "json" ? code : code.toUpperCase() })];',
+  ].join("\n"));
+  const highlighterChoices = cli(["settings", codeDoc.docId]).settings.find((setting) => setting.key === "look.codeHighlighter").choices.map((choice) => choice.value);
+  assert.deepEqual(highlighterChoices, ["shiki", "mangle", "off"], "a highlighter file in the overlay is a choice, Shiki first and Off last");
+  cli(["settings", codeDoc.docId, "--set", "look.codeHighlighter=mangle", "--scope", "document"]);
+  await codePage.waitFor(`document.querySelector("#doc code.language-json").parentElement.dataset.painted === "mangle"`, "the test highlighter paints the JSON");
+  assert.deepEqual(await codePage.eval(`[document.querySelector("#doc code.language-mangle").textContent, document.querySelectorAll("#doc code.language-mangle span").length, document.querySelectorAll("#doc pre[data-painted='shiki']").length]`),
+    ["abc def\n", 0, 0], "a highlighter that changes a block's text leaves that block plain; Shiki's blocks went back to plain");
+  cli(["settings", codeDoc.docId, "--set", "look.codeHighlighter=off", "--scope", "document"]);
+  await codePage.waitFor(`document.querySelectorAll("pre[data-painted]").length === 0 && document.querySelectorAll("#doc pre span").length === 0`, "off: every fence plain, live");
+  cli(["settings", codeDoc.docId, "--unset", "look.codeHighlighter", "--scope", "document"]);
+  await codePage.waitFor(`document.querySelectorAll("#doc pre[data-painted='shiki']").length === 3 && document.querySelector('#annotations [data-id="${quoteInCode.id}"] .reply pre[data-painted="shiki"]')`, "Shiki again, in the document and the reply");
+  assert.deepEqual(codePage.errors, [], `page errors: ${codePage.errors.join("\n")}`);
+  await codePage.close();
+  rmSync(join(overlayHighlighters, "mangle.js"));
+  check("a highlighter file in the overlay is a ⚙ choice; one that changes a block's text leaves it plain; off leaves every fence plain, live, and back");
+
   const dictate = (...guesses) => `(async () => {
     __fakeMic();
     __select("Watch the error dashboard", 0);

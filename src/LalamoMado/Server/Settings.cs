@@ -54,7 +54,7 @@ public static class SettingsRegistry
     // Local dictation depends on this PC's GPU and models, so a repo or a document cannot ask for it.
     static readonly string[] ThisMachine = [PreferenceScopes.Pc, PreferenceScopes.Session];
 
-    public static Setting[] For(DictationStatus local, CommentLabel[] labels) =>
+    public static Setting[] For(DictationStatus local, CommentLabel[] labels, SettingChoice[] highlighters) =>
     [
         new("scroll.adaptive", "Comments", "Scroll a selection above the comment popup",
             "When the comment popup would cover the text you selected, the page scrolls the text above it.",
@@ -99,6 +99,12 @@ public static class SettingsRegistry
         new("look.theme", "Look", "Theme",
             "Light or dark colours for the page and its diagrams: the system's choice, or always light, or always dark.",
             SettingTypes.Choice, "system", AnyScope, [new("system", "Follow the system"), new("light", "Light"), new("dark", "Dark")]),
+        new("look.codeHighlighter", "Look", "What colours fenced code",
+            "A fence that names its language, as ```json does, is coloured by this highlighter, in the document and in the agent's replies. Shiki: the grammars VS Code itself uses. Off: plain code. A highlighter file dropped into the overlay folder's highlighters/ is listed here too.",
+            SettingTypes.Choice, CodeHighlighters.Default, AnyScope, highlighters),
+        new("look.codeTheme", "Look", "Colours of code blocks",
+            "Dark: code blocks in VS Code's Dark+, as its editor shows code by default, whatever the page's theme. Follow the page: Light+ on a light page, Dark+ on a dark one. Light: always Light+.",
+            SettingTypes.Choice, "dark", AnyScope, [new("dark", "Dark, as VS Code's editor"), new("page", "Follow the page's theme"), new("light", "Light")]),
         new("look.repoColor", "Look", "How the repo's colour shows",
             "The colour /setup-repo-icon keeps for this repo in your repo registry, so windows of several repos tell apart at a glance: a chip behind the file name, a stripe along the top bar, a tint of the side panes, or not at all. A repo without a colour looks the same either way.",
             SettingTypes.Choice, "chip", AnyScope,
