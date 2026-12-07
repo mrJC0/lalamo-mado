@@ -240,6 +240,7 @@ Claude (Opus 4.8, then Opus 5.5) co-wrote it throughout: the design plans, the c
 
 Mermaid 12.1.0 is vendored in `src/LalamoMado/client/vendor/` under its MIT license.
 Shiki 4.6.1 is vendored there too, as one file made by `scripts/vendor-shiki.ps1`, with the licences of everything it bundles (all MIT).
+highlight.js 11.12.0, the second code highlighter, is vendored there by `scripts/vendor-highlightjs.ps1` under its BSD-3-Clause license.
 Markdig and Whisper.net come from NuGet.
 The Whisper models and NVIDIA's CUDA runtime DLLs are downloaded only on the opt-in install, each SHA-256 checked, under their own licenses.
 

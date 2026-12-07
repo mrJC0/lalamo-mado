@@ -1434,19 +1434,34 @@ try {
     'export const paint = (code, language) => [Object.assign(document.createElement("span"), { textContent: language === "json" ? code : code.toUpperCase() })];',
   ].join("\n"));
   const highlighterChoices = cli(["settings", codeDoc.docId]).settings.find((setting) => setting.key === "look.codeHighlighter").choices.map((choice) => choice.value);
-  assert.deepEqual(highlighterChoices, ["shiki", "mangle", "off"], "a highlighter file in the overlay is a choice, Shiki first and Off last");
+  assert.deepEqual(highlighterChoices, ["shiki", "highlightjs", "mangle", "off"], "a highlighter file in the overlay is a choice, Shiki first and Off last");
   cli(["settings", codeDoc.docId, "--set", "look.codeHighlighter=mangle", "--scope", "document"]);
   await codePage.waitFor(`document.querySelector("#doc code.language-json").parentElement.dataset.painted === "mangle"`, "the test highlighter paints the JSON");
   assert.deepEqual(await codePage.eval(`[document.querySelector("#doc code.language-mangle").textContent, document.querySelectorAll("#doc code.language-mangle span").length, document.querySelectorAll("#doc pre[data-painted='shiki']").length]`),
     ["abc def\n", 0, 0], "a highlighter that changes a block's text leaves that block plain; Shiki's blocks went back to plain");
   cli(["settings", codeDoc.docId, "--set", "look.codeHighlighter=off", "--scope", "document"]);
   await codePage.waitFor(`document.querySelectorAll("pre[data-painted]").length === 0 && document.querySelectorAll("#doc pre span").length === 0`, "off: every fence plain, live");
+  check("a highlighter file in the overlay is a ⚙ choice; one that changes a block's text leaves it plain; off leaves every fence plain, live");
+
+  cli(["settings", codeDoc.docId, "--set", "look.codeHighlighter=highlightjs", "--scope", "document"]);
+  await codePage.waitFor(`document.querySelectorAll("#doc pre[data-painted='highlightjs']").length === 3 && document.querySelector('#annotations [data-id="${quoteInCode.id}"] .reply pre[data-painted="highlightjs"]')`, "highlight.js paints every fence and the reply, live");
+  for (const language of ["json", "powershell", "csharp"]) assert.ok((await coloursIn(language)) >= 3, `highlight.js: ${language} in several colours`);
+  assert.equal(await codePage.eval(`document.querySelectorAll("#doc code.language-mangle span, #doc pre > code:not([class]) span").length`), 0, "a language it does not know and a bare fence stay plain");
+  assert.deepEqual((await keywordLook()).slice(0, 2), ["rgb(86, 156, 214)", "rgb(30, 30, 30)"], "in Visual Studio's dark colours by default");
+  cli(["settings", codeDoc.docId, "--set", "look.codeTheme=light", "--scope", "document"]);
+  await codePage.waitFor(`document.documentElement.dataset.codeTheme === "light"`, "light code");
+  assert.equal((await keywordLook())[0], "rgb(0, 0, 255)", "and in its light ones by ⚙");
+  cli(["settings", codeDoc.docId, "--unset", "look.codeTheme", "--scope", "document"]);
   cli(["settings", codeDoc.docId, "--unset", "look.codeHighlighter", "--scope", "document"]);
   await codePage.waitFor(`document.querySelectorAll("#doc pre[data-painted='shiki']").length === 3 && document.querySelector('#annotations [data-id="${quoteInCode.id}"] .reply pre[data-painted="shiki"]')`, "Shiki again, in the document and the reply");
+  await codePage.send("Page.reload");
+  await codePage.waitFor(`document.querySelectorAll("#doc pre[data-painted='shiki']").length === 3`, "the page loaded again, painted");
+  assert.deepEqual(await codePage.eval(`[...document.querySelectorAll('#settings label[data-key="look.codeHighlighter"] option')].map((option) => option.value)`),
+    ["shiki", "highlightjs", "mangle", "off"], "a page loaded after the file was dropped lists it in ⚙");
   assert.deepEqual(codePage.errors, [], `page errors: ${codePage.errors.join("\n")}`);
   await codePage.close();
   rmSync(join(overlayHighlighters, "mangle.js"));
-  check("a highlighter file in the overlay is a ⚙ choice; one that changes a block's text leaves it plain; off leaves every fence plain, live, and back");
+  check("highlight.js, the second highlighter: the agent switches every fence and reply to it live and back, in its own dark and light colours; ⚙ lists the overlay's highlighter after a reload");
 
   const dictate = (...guesses) => `(async () => {
     __fakeMic();

@@ -46,8 +46,9 @@ Nothing about reviewing code changes: quotes, `lines`, stamps, marks and the cha
    *Gate* (`roundtrip.mjs`): a JSON, a PowerShell and a C# fence get coloured spans, a bare fence and front matter get none; a document without code requests nothing; a quote across a keyword and a string inside code arrives with its exact `lines`; a stamp on the code block still takes the whole block; a test adapter that changes the text leaves its block plain; `off` leaves every fence plain, live.
    *Done 2026-12-07,* tried on a throwaway page ("looks like a charm"): the gate holds in four e2e checks, Alt+click standing in for the stamp, as both pick the block the same way; ⚙ `look.codeTheme` too, Dark+ by default.
    The choices come from `Server/CodeHighlighters.cs`; ⚙ lists a highlighter dropped into the overlay after a reload of the page, `edit-md settings` at once.
-3. **highlight.js, the second variant.** `client/highlighters/highlightjs.js`.
+3. ✅ **highlight.js, the second variant.** `client/highlighters/highlightjs.js`.
    *Gate:* `edit-md settings --set look.codeHighlighter=highlightjs` repaints every fence on an open page without a reload, and back; an adapter file in the overlay folder shows in `edit-md settings` and in ⚙.
+   *Done 2026-12-07:* `scripts/vendor-highlightjs.ps1` vendors 11.12.0's ES module (126 KB, 37 common languages), PowerShell (4 KB) and its `vs` / `vs2015` themes, which the adapter scopes to `data-code-theme`; the gate holds in one e2e check, the reply repainted too.
 4. **The theme and the copy.**
    *Gate:* with either variant, ⚙ dark on a light system shows a keyword in the dark colour, and ⚙ light on a dark one the light colour; 📋 of a code block puts `text/html` on the clipboard with inline colours and no `class`; the Markdown copy is unchanged.
 
