@@ -1454,6 +1454,24 @@ try {
   cli(["settings", codeDoc.docId, "--unset", "look.codeTheme", "--scope", "document"]);
   cli(["settings", codeDoc.docId, "--unset", "look.codeHighlighter", "--scope", "document"]);
   await codePage.waitFor(`document.querySelectorAll("#doc pre[data-painted='shiki']").length === 3 && document.querySelector('#annotations [data-id="${quoteInCode.id}"] .reply pre[data-painted="shiki"]')`, "Shiki again, in the document and the reply");
+  await codePage.eval(`navigator.clipboard.write = async (items) => { window.__copied = Object.fromEntries(await Promise.all(items[0].types.map(async (type) => [type, await (await items[0].getType(type)).text()]))); }`);
+  const copyCode = async () => {
+    await codePage.eval(`window.__copied = null; document.querySelector("#copy-doc").click()`);
+    await codePage.waitFor(`window.__copied`, "the clipboard written");
+    return codePage.eval(`window.__copied`);
+  };
+  const wholeCopy = await copyCode();
+  assert.equal(wholeCopy["text/plain"], readFileSync(codeMd, "utf8"), "the Markdown copy is the file, as before");
+  assert.ok(wholeCopy["text/html"].includes('<span style="color: rgb(86, 156, 214)">public</span>'), "a token copies in the colour shown, inline");
+  assert.ok(wholeCopy["text/html"].includes('<pre style="background-color: rgb(30, 30, 30); color: rgb(212, 212, 212);'), "its block in the background shown");
+  assert.ok(!/class=|--shiki/.test(wholeCopy["text/html"]), "with no class and no CSS variable left for a mail to miss");
+  assert.match(await codePage.eval(`${keyword}.getAttribute("style")`), /^--shiki-light/, "the page's own tokens keep their styles");
+  await codePage.eval(`__select("Setting(string Key")`);
+  await codePage.waitFor(`document.querySelector("#copy-doc").classList.contains("selection")`, "📋 on a selection inside code");
+  assert.match((await copyCode())["text/html"], /<span style="color: rgb\(\d+, \d+, \d+\)">string<\/span>/, "a selection inside code copies its tokens' colours too");
+  await codePage.eval(`document.querySelector('#popover [data-act="cancel"]').click()`);
+  check("📋 copies code in the colours shown, inline, the block's background too, with no class or variable; the Markdown copy is unchanged");
+
   await codePage.send("Page.reload");
   await codePage.waitFor(`document.querySelectorAll("#doc pre[data-painted='shiki']").length === 3`, "the page loaded again, painted");
   assert.deepEqual(await codePage.eval(`[...document.querySelectorAll('#settings label[data-key="look.codeHighlighter"] option')].map((option) => option.value)`),

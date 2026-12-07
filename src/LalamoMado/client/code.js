@@ -8,7 +8,8 @@
 import { pageIsDark } from "./diagrams.js";
 import { preference } from "./prefs.js";
 
-const FENCES = "pre:not(.front-matter, .mermaid) > code[class*='language-']";
+const CODE_BLOCKS = "pre:not(.front-matter, .mermaid)";
+const FENCES = `${CODE_BLOCKS} > code[class*='language-']`;
 const OFF = "off";
 const highlighters = new Map();
 const starts = new Map();
@@ -37,6 +38,34 @@ export function unpaintCode(root) {
   }
   return painted.length > 0;
 }
+
+/**
+ * Runs copy while every code block under root wears its colours as plain inline styles, as the page shows them:
+ * a rich copy drops classes and the page's stylesheet, and a mail knows no CSS variables. @returns what copy returns.
+ */
+export function withCodeColoursInline(root, copy) {
+  const styleBefore = new Map();
+  const wear = (element, style) => {
+    styleBefore.set(element, element.getAttribute("style"));
+    element.setAttribute("style", style);
+  };
+  for (const block of root.querySelectorAll(CODE_BLOCKS)) {
+    const shown = getComputedStyle(block);
+    wear(block, `background-color: ${shown.backgroundColor}; color: ${shown.color}; padding: ${shown.padding}; border-radius: ${shown.borderRadius}`);
+    if (block.dataset.painted) for (const token of block.querySelectorAll("code span")) wear(token, tokenLook(getComputedStyle(token)));
+  }
+  try {
+    return copy();
+  } finally {
+    for (const [element, style] of styleBefore) {
+      if (style === null) element.removeAttribute("style");
+      else element.setAttribute("style", style);
+    }
+  }
+}
+
+const tokenLook = (shown) =>
+  [`color: ${shown.color}`, shown.fontStyle !== "normal" && `font-style: ${shown.fontStyle}`, Number(shown.fontWeight) >= 600 && `font-weight: ${shown.fontWeight}`].filter(Boolean).join("; ");
 
 export function showCodeTheme() {
   const theme = preference("look.codeTheme", "dark");

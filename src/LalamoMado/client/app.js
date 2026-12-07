@@ -1,7 +1,7 @@
 import { TextIndex, describe, resolve, findQuote } from "./anchor.js";
 import * as api from "./api.js";
 import { onSystemThemeChange, redrawDiagrams, renderDiagrams } from "./diagrams.js";
-import { paintCode, showCodeTheme, unpaintCode } from "./code.js";
+import { paintCode, showCodeTheme, unpaintCode, withCodeColoursInline } from "./code.js";
 import { rebuildOutline, renderOutlineBadges, markCurrentSection } from "./outline.js";
 import { bindChanges, setChanges, paintChangeMarks } from "./changes.js";
 import { restorePaneWidths } from "./panes.js";
@@ -1276,7 +1276,7 @@ async function writeClipboard(html, markdown) {
 
 async function copyDocument() {
   try {
-    await writeClipboard(cleanedHtml(ui.doc.cloneNode(true)), api.fetchSource());
+    await writeClipboard(withCodeColoursInline(ui.doc, () => cleanedHtml(ui.doc.cloneNode(true))), api.fetchSource());
     toast("Copied: rich text to paste into a mail, Markdown into a chat or an editor.");
   } catch (error) {
     toast(`Not copied: ${error.message}`, true);
@@ -1286,7 +1286,7 @@ async function copyDocument() {
 async function copySelection({ anchor, scope, range }) {
   const holder = document.createElement("div");
   const block = scope === "block" ? ui.doc.querySelector(`[data-src-start="${anchor.srcStart}"][data-src-end="${anchor.srcEnd}"]`) : null;
-  holder.append(block ? block.cloneNode(true) : range.cloneContents());
+  withCodeColoursInline(ui.doc, () => holder.append(block ? block.cloneNode(true) : range.cloneContents()));
   const selectionSource = api.fetchSourceOf(anchor, scope);
   try {
     await writeClipboard(cleanedHtml(holder), selectionSource.then((source) => source.markdown));

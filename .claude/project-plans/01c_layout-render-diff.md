@@ -156,7 +156,7 @@ Two opens in quick succession share the window: a window launched in the last 15
 Decided 2026-10-26: profile **per session** (parallel docs and parallel sessions over different repos are common); the earlier shared-profile limit is gone. Trade-off: per-profile permissions (microphone, plan 03) would be asked once per session — since 2026-11-02 the microphone is pre-allowed in each new profile (plan 08).
 
 ## The leftovers, in order (decided 2026-11-19)
-1. Code highlighting and math (step 3): highlight.js and KaTeX, vendored and pinned, loaded only when a document has code or math, offline. Highlighting is plan 26 (2026-12-07); KaTeX waits until a document needs math.
+1. Code highlighting and math (step 3): highlight.js and KaTeX, vendored and pinned, loaded only when a document has code or math, offline. Highlighting landed as plan 26 (2026-12-07): Shiki by default, highlight.js beside it; KaTeX waits until a document needs math.
 2. ~~Feedback notes (step 6)~~: retired 2026-12-07 — plan 24's `applied` marks, proven in plan 26's review rounds, say per note what changed and why.
 3. ~~The theme switch in ⚙ (step 7)~~: done by plan 25.
 4. Dock side and a right-pane collapse (step 1) only if you miss them.

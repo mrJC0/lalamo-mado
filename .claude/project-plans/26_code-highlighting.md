@@ -1,6 +1,6 @@
 ---
 feature: code-highlighting
-status: active
+status: landed
 created: 2026-12-07
 ---
 # 26 Code highlighting
@@ -49,8 +49,11 @@ Nothing about reviewing code changes: quotes, `lines`, stamps, marks and the cha
 3. ✅ **highlight.js, the second variant.** `client/highlighters/highlightjs.js`.
    *Gate:* `edit-md settings --set look.codeHighlighter=highlightjs` repaints every fence on an open page without a reload, and back; an adapter file in the overlay folder shows in `edit-md settings` and in ⚙.
    *Done 2026-12-07:* `scripts/vendor-highlightjs.ps1` vendors 11.12.0's ES module (126 KB, 37 common languages), PowerShell (4 KB) and its `vs` / `vs2015` themes, which the adapter scopes to `data-code-theme`; the gate holds in one e2e check, the reply repainted too.
-4. **The theme and the copy.**
+4. ✅ **The theme and the copy.**
    *Gate:* with either variant, ⚙ dark on a light system shows a keyword in the dark colour, and ⚙ light on a dark one the light colour; 📋 of a code block puts `text/html` on the clipboard with inline colours and no `class`; the Markdown copy is unchanged.
+   *Done 2026-12-07:* the theme came with step 2 as `look.codeTheme` (Dark+ by default on any page), and its gate holds for both variants in steps 2 and 3's checks.
+   📋, of the document or a selection, copies each block in its background and each token in its colour as plain inline styles, read from what the page shows (`withCodeColoursInline` in `code.js`), so any variant copies alike; no `class` and no CSS variable reach the mail.
+   Tried 2026-12-07: pasted into Outlook and Word the code kept no colours; a minor feature to you, so left there — the text and the Markdown copy as before.
 
 ## Not in this plan
 - **KaTeX:** left out until a document needs math (01, 2026-12-07).
@@ -61,7 +64,7 @@ Nothing about reviewing code changes: quotes, `lines`, stamps, marks and the cha
 1. **Shiki's themes:** VS Code's own *Light+* and *Dark+*, as a default VS Code (👍 a1).
 2. **Your own VS Code's colours:** not now; with the adapter it is one more variant file whenever the difference shows.
 3. **Code in the agent's replies,** in the thread panel and the chip's hover card, is painted the same way — in step 2.
-4. **📋 in the dark theme** copies the colours shown; revisit if a pasted mail looks wrong.
+4. **📋 in the dark theme** copies the colours shown; revisit if a pasted mail looks wrong — Outlook and Word took none of them (step 4), and you called it minor, so it rests.
 
 ## How we proceed
 - On `main`, one step per commit, the plan's step ticked in the same commit.

@@ -18,7 +18,7 @@ export async function load() {
   const [{ default: core }, { default: powershell }] = await Promise.all([import(`${VENDOR}.min.js`), import(`${VENDOR}-powershell.min.js`)]);
   core.registerLanguage("powershell", powershell);
   hljs = core;
-  const sheets = await Promise.all(Object.entries(THEMES).map(async ([codeTheme, file]) => scoped(await (await fetch(`${VENDOR}-${file}.min.css`)).text(), codeTheme)));
+  const sheets = await Promise.all(Object.entries(THEMES).map(async ([codeTheme, theme]) => scoped(await (await fetch(`${VENDOR}-${theme}.min.css`)).text(), codeTheme)));
   document.head.append(Object.assign(document.createElement("style"), { id: "highlighter-highlightjs", textContent: sheets.join("\n") }));
 }
 
