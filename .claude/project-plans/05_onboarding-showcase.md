@@ -51,9 +51,67 @@ The help is not a manual but a real `.md` under review, so every capability is s
 - [ ] Run the tour through, page by page, and fix what does not match the page (deferred 2026-12-01, see 01's *Next*).
 - [x] `/edit-md tour` (2026-12-02): `scripts/publish.ps1` copies `onboarding/tour/` into the tool home, without `img/draw.mjs`, so the release and the dev build both carry it; the edit-md skill sends `tour` to the guide. The guide now leaves `wait` to the skill: one for the session (plan 20).
 - [x] README's *Use* and the onboarding smoke test point at the tour (2026-12-02).
-- [ ] Pages for plans 15, 16 and 22, which have landed: chat shortcuts, open from the page, 📂 Find & open.
+- [ ] The catch-up below: what landed since the pages were written — 15, 16, 22, 24, 25, 26 and 01's *Next* item 10.
 - [ ] Help overlay: where the help button sits; how pointers anchor to elements; dismiss and remember.
 - [ ] Localization: a string table for the page (EN default, CZ); how the language is chosen.
+
+## Catch-up — proposed 2026-12-09
+The pages date from 2026-11-23; seven features have landed since, and the tour teaches none of them.
+Next in 01's order, before rung 2 of *agent operates the page*.
+
+### What goes where
+| landed | where it goes in the tour |
+|---|---|
+| Chat strip (16) and the chat card (10) | new page 8 |
+| `edit-md show`, "take me to …" (24) | new page 8 |
+| Links and plain paths that open (22) | new page 8 |
+| 📂 Find & open (15) | new page 8 |
+| 📋 copy: the page, a selection, a picked block; Ctrl+C by ⚙ (24, 25) | new page 8 |
+| Words on change cards, why each change was made (`applied`), ↶ undo (24) | page 3, round 2 |
+| The mic only in the window you are in (10) | page 6 |
+| Theme, code colours, text width, the repo's icon and colour (24, 25, 26) | page 7, a new *Look* step |
+| A look change lands in `custom.css` (24) | page 7, the 🎨 step |
+| A page error named on the dot (24) | not in the tour: nothing to try |
+
+### Page 8 · Around the page — new
+- **Chats in the top bar:** ask two questions with Send now; each becomes a chip; ⏳ while the answer is due, ● when it is unread; hover a chip for the card with your comment and the last reply; 📌 keeps one at the front.
+- **Take me there:** a comment *take me to the table*; the agent answers with `show`, the page scrolls and flashes; again with the popup open, and a chip offers the jump instead.
+- **Links that open:** a link to another `.md` opens it as a tab; a path written plainly opens the same way; Ctrl+click or Shift+click shows it in its folder; a click on the file name in the top bar shows the document in its folder.
+- **📂 Find & open:** on a passage that only hints at a file (*the picker page*), Alt+7; the agent finds it and opens it, and the top bar says what opened.
+- **📋 Take it with you:** 📋 beside the saved time copies the page; with text selected, only that; paste into a mail for rich text and into a chat for Markdown; Ctrl+C copies the same by ⚙ → *Comments*.
+- Its practice text links to the copy's own `00_tour.md`, writes one tour page's name as a plain path, has a table to be taken to, and a code block to copy in colour.
+
+### Additions to pages 3, 6 and 7
+- **Page 3, round 2:** the Changes cards show words struck and inserted (⚙ → *Changes* for before and after); each change carries the agent's `applied` mark saying why; optional: ⚙ → *Changes* → ↶ on, undo one change and see the file go back, and the agent says what it heard.
+- **Page 6:** *Only where you are* — dictate, click into the chat and keep talking: 🎤 goes dashed red and nothing lands; come back and it carries on in the same box.
+- **Page 7, Look:** ask the agent for the dark theme; a JSON block in the practice text shows Dark+ by default, *Follow the page* one ⚙ choice away; the space beside the text; the repo's icon in the tab and its colour, after `/setup-repo-icon`.
+- **Page 7, 🎨:** says a look change lands in `custom.css`, which a reinstall keeps.
+
+### Around the pages
+- **The picker** gets row 8 and the new words on rows 3, 6 and 7.
+- **The overview** gets a *try it hands-on* box for page 8 after *Threads keep your thinking apart*, and one line under *The file stays on disk*: a link or a path opens with a click, no AI in the path.
+- **`GUIDE.md`** gets page 8: `show` for *take me to*, `launch` for a `find`, an `opened` notice noted with no reply; for page 3, the `applied` set after Apply & review and `undone` reported in one line.
+- **The role picture** `img/p8-around.svg` from `draw.mjs`, in light and dark.
+
+### Steps & gates
+1. **Pages 3, 6 and 7, and the picker's rows.**
+   *Gate:* every new step names its control's exact place and the ⚙ wording as `Settings.cs` has it; every new icon explains itself on hover.
+2. **Page 8, its picture, the overview's box and the guide.**
+   *Gate:* page 8 stands on its own, as every page does; its links and paths resolve inside the tour's copy folder.
+3. **Walk the changed pages** — 3, 6, 7 and 8 — with `/edit-md-dev tour` after `scripts/deploy-dev.ps1`, and fix what does not match.
+   *Gate:* each step does what its page says, in your run.
+   This settles the deferred run-through for those pages; 1, 2, 4 and 5 are unchanged and stay as walked before.
+4. **Release:** install from the commit that lands it, which also brings 26 to the release.
+
+### Not in this step
+- The help overlay and localization tasks above: they stay open in this plan, untouched.
+- A page error (24, step 1): it shows only when something breaks.
+
+### Decided in review (2026-12-09, approved unannotated)
+1. **One new page 8**, not the new features spread over pages 1–7: none of the seven is about moving around the page, and page 1 stays the shortest way into the loop.
+2. **📋 on page 8**, beside the other things that leave the page; page 1 keeps to comment and ask.
+3. **↶ undo on page 3** is an optional step, turned on by asking the agent, as it is off by default.
+4. **The walk-through covers only the changed pages**, as 01 deferred the full run on 2026-12-01.
 
 ## Decisions / notes
 - Overlaps labels-as-contract (01b): the shipped doc explaining each default label is part of what the showcase teaches.

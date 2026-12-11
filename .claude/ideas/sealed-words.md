@@ -1,0 +1,152 @@
+---
+feature: sealed-words
+status: idea
+created: 2026-12-09
+---
+# Sealed words — the reviewer's own words, word for word, in the document
+
+> **Draft for talking over.** Nothing here is decided.
+
+## The ask (2026-12-09)
+Your request, as the feature would keep it: raw, with its misheard words left in, since you have not okayed a fix yet.
+
+<!-- 🔏 sealed s1 exact · the reviewer's own words, dictated 2026-12-09 · do not edit; comment beside it · sha256:de9ef446a80ef98e -->
+> Okay, I feel like I omitted a very specific kind of comment. I think about it like kind of citation directly from the user. which other than being modified for the make kind of errors should stay word for word true. And sit in the MD as a block that was dictated by the user with the intention that not a hair on it should be touched. and should be marked clearly for AI as to avoid and at best criticize on the side, but never to rewrite Obviously, there should be like accompanying rule, or at least a mention in the skill. And I wonder if we could actually come up with some algorithmic mechanism to make this more solid, because it seems very important to me that some people will want what their statements through dissected clearly in the document and handled with more care than the rest of the AI world that is moving around it. So it's pretty much obviously doable, but I want you to spend some time to think what kind of safeguards we could have for modifying these files for real. Maybe there's already a practice at work for how the MDs mark this, sections that should be user unalterable input.
+<!-- /sealed s1 -->
+
+## What it is
+- **A block of your own words**, dictated or typed, placed in the document exactly as you said them.
+- **Two flavours**, below: *Word for word* fixes only misheard words; *In my words* also mends what else dictation broke. Each fix takes your OK.
+- **The agent reads it, quotes it and may disagree beside it.** It never rewrites it, condenses it, recasts it in its own words, or drops it.
+- **It looks different** in the page, and in any other Markdown viewer too, so a reader tells your words from the agent's at a glance.
+
+## Two flavours (review 2026-12-09, rounds 1 and 2)
+| | 🔏 **Word for word** | 🔏 **In my words** |
+|---|---|---|
+| your sentences | flat as spoken: no word moved, added or dropped | the same sentences, with what dictation broke mended; a garbled one possibly rephrased |
+| misheard words | fixed: the glossary as you speak, ✨ Fix | fixed the same way |
+| a Czech word in an English document | stays | may be put in the document's language |
+| punctuation and capitals dictation drops | stay as spoken | may be added |
+| typed words | stay exactly as typed | stay exactly as typed |
+| who fixes | you, taking each fix with *Use*; the agent may only suggest | the same |
+| the record | the take as heard, in the ledger beside it | the same |
+
+- **Either way the meaning stays yours:** a fix mends what the microphone got wrong, and never condenses or improves; only *In my words* may rephrase, and only a sentence dictation garbled.
+- **Every fix is a proposal** you approve before anything is sealed (see *How words get sealed*).
+- **Typed is final:** what you typed is what you meant, in both flavours, as the skill already reads typed words today.
+- **One icon, two names:** 🔏 on both, and the name says how faithful the text is.
+  The marker carries it as `exact` or `fixed`, so the page, the server and any reader know which fixes were ever allowed.
+- Your request at the top of this page is a *Word for word* block, with its misheard words waiting for your OK.
+
+## Is there a practice already?
+No standard; a few project-level patterns, none for this exact case.
+- **Managed regions between comment markers** — doctoc, all-contributors, [mdast-zone](https://unifiedjs.com/explore/package/mdast-zone/)'s `<!--name start-->` … `<!--name end-->`. These are the inverse case: a tool owns the region and rewrites it, while people keep out.
+- **[Hash-marked regions](https://dev.to/github_7727/hash-marked-regions-regenerate-docs-without-erasing-human-edits-295d)**, the closest one: `<!-- gen:begin id=… hash=sha256:… owner=human|model -->`, where a human-owned region is copied byte for byte and a hash mismatch stops the run. The article calls it a proposed design whose checks were never executed.
+- **Reserved markers in `AGENTS.md`** ([milvus-docs #3859](https://github.com/milvus-io/milvus-docs/pull/3859)): never delete, never change ids, never reorder, markers on lines of their own. It is an instruction only, with nothing that checks it.
+- **Claude Code** protects by path only: `Edit(path)` deny rules and protected paths; nothing built in guards a region inside a file ([permissions](https://code.claude.com/docs/en/permissions)).
+  Its docs send you to a PreToolUse hook for anything that must never happen, since CLAUDE.md and rules are not enforced ([debug your config](https://code.claude.com/docs/en/debug-your-config)).
+
+So we take the shape that recurs — comment markers with an id and a hash — and add what none of them has: a copy kept outside the file, and checks at every point where the words can change.
+
+## The block in the file
+```markdown
+<!-- 🔏 sealed s3 fixed · the reviewer's own words, dictated 2026-12-09 · do not edit; comment beside it · sha256:fdf2a60391efa526 -->
+> The tour stays optional and short: nobody reads manuals.
+<!-- /sealed s3 -->
+```
+- **The markers are HTML comments:** hidden in any renderer, and on lines of their own, so a whole block sits between them.
+- **The opening marker explains itself** to any agent or person reading the raw file, with no skill loaded: whose words, when, and what to do instead.
+- **The words are a blockquote,** so GitHub and VS Code show them as quoted speech, with the markers hidden; edit-md draws more (next section).
+- **The hash covers the words, not the layout:** Unicode NFC, `> ` prefixes dropped, every run of whitespace one space. A formatter that re-wraps the lines breaks nothing, while any changed word, comma or letter does.
+- **Blocks only:** a sealed phrase inside an agent's sentence would bind the words around it too.
+
+## How the page shows it (review 2026-12-09)
+- **The markers never show.** The server pairs them, checks the hash, and hands the page one block marked `ok` or `broken`; the id, the hash and the marker's words stay out of view.
+- **Your voice, set apart from the agent's prose:** a thick rule down the left in a colour of its own, the words set as a quotation, a touch larger, and a small caption above: 🔏 *Word for word · dictated 9 Dec*, or 🔏 *In my words · dictated 9 Dec*.
+- **The detail on hover**, over 🔏: when it was sealed, which words were spoken and which typed, each fix and who okayed it; the hash appears only there.
+- **Broken:** the rule turns red, the caption reads *changed since you sealed it*, the original shows beside it, and ↶ puts it back.
+- **The rest works as on any block:** you can annotate it, and the agent's marks and replies sit on it, never in it.
+
+## How words get sealed
+- **The agent takes part, and can't be kept out** (review 2026-12-09, round 3): it places blocks, seals what you ask for in the chat, and works on the document around them.
+  What matters most is that the block stands out, and that changes to it are prevented as far as we can manage, and caught where we can't.
+- **From the page, the server writes the text,** as ↶ undo writes into the file today: the one path with no AI between your words and the file.
+  The agent gets a `sealed` event telling it where the block went.
+- **A new 🔏 label, sealed only on your approval** (review 2026-12-09, round 3): you open a comment at a point, pick 🔏 and the flavour, *Word for word* or *In my words*, then dictate or type.
+- **An implicit reply comes back:** the agent returns the text as it would be sealed, with each fix shown struck and inserted, as the change cards show words.
+  In *Word for word* that is misheard words only; in *In my words* also the rest of what dictation broke, and a garbled sentence possibly rephrased.
+- **You finish it, in the same box:** *Seal* takes it as shown; or edit the text by hand first, then *Seal*; or *Seal as said* drops every fix.
+  Nothing enters the file before that click; then the server puts the block after the block you started in, hashes it and records it.
+- **Sealing what is already there:** select a passage you wrote earlier, or stamp blocks with 🔏 and no text, and they are sealed exactly as they stand.
+- **Provenance kept beside it:** which words were spoken and which typed (plan 14), Local's transcript of the same take, and every fix with the OK that made it. "Word for word" can then be checked against what was actually heard.
+
+## Changing sealed words later
+- **Only you change them,** in the page: ✏️ on the block opens it for editing, and the server writes the new text and seals it again.
+  Rephrasing your own words is expected; what matters is that it provably came from you (review 2026-12-09).
+- **Only a click in the page re-seals:** no CLI verb and no skill step does it, as only a click turns the 🛑 switch back on in *agent operates the page*.
+  The agent could still call the page's API by hand; that would show in the session as a Bash call, a tripwire like the rest.
+- **Every version is kept** in the ledger with how it came: typed or spoken (plan 14's ranges), or a fix you took with *Use*.
+  Hovering 🔏 says *rephrased by you, 9 Dec 16:02* and shows the earlier wording; a version that came any other way is a broken seal, not a version.
+- **The agent may propose a fix,** as it proposes ✨ Fix suggestions today, and only what the flavour allows: a misheard word in either, and in *In my words* also a stray Czech word or missing punctuation; never a typed word.
+  *Use* has the server apply it and re-seal, and the ledger keeps the old text and the fix.
+- **Moving a block** with its words untouched passes every check, so the agent can restructure the document around your words.
+- **Deleting a block** is yours to do, in the page; the server warns about a block gone missing as about a changed one.
+
+## Disagreeing beside it
+- **In the page, not in the file:** a reply on the block, or a mark on it with the agent's note (marks already carry notes).
+- **In the file only when you ask:** a note right after the block, clearly the agent's (`> 🤖 …`), outside the markers.
+
+## The guard — the server notices, and tells the agent (review 2026-12-09, round 3)
+No hooks and no trickery: the server already diffs the file, so it is the server that notices a sealed block changed and warns the agent.
+The agent then knows one of two things: it did something it should not have, and puts it back; or it did not touch the block, so you edited it, and that is fine.
+
+- **When the server looks:** today it compares the file only when an event goes out or the page reloads; for this it watches each open document on disk, so a change shows within a second, whoever made it — an `Edit`, a shell write, another editor.
+- **What it checks:** every sealed block against its hash and its ledger copy, by id; a block missing counts.
+- **The warning** is an event of its own on the session's `wait`, `seal-changed`: which block, its lines, its words before and after, struck and inserted.
+  It wakes the agent like any send, and is a warning, not an accusation: *something might be off here*.
+- **What you see:** the block turns red, *changed since you sealed it*, the original beside it, ↶ to put it back.
+- **A change through the page** — ✏️ or *Use* on a fix — re-seals, so it raises no warning.
+- **Separate runs (plan 10):** their edits under `.claude/` come back as `edits` the server applies all or none, so the server can refuse a set that changes a sealed block before it is written; their other edits get the warning like any other.
+- **The instruction stays too:** the marker's own words, the skill and the 🔏 label's description tell any agent to comment beside the block instead.
+- **`edit-md verify <paths>`** stays a plain command, for a file no review has open or a CI step if a repo wants one; no hook installs it.
+
+### Not now: a Claude Code hook
+A PreToolUse hook on `Edit|Write` could deny the edit before it happens, and its deny holds in every permission mode ([hooks guide](https://code.claude.com/docs/en/hooks-guide)).
+Not now, by your call: the server's warning may make it unnecessary, and a hook misses shell writes anyway.
+It makes its case later only if warnings after the fact prove not enough, for instance when the agent keeps changing blocks and putting them back.
+
+- **The ledger** is the copy outside the file: per file and block id, the sealed text, its hash and its provenance.
+  The hash in the file says *that* the words changed; the ledger says *what they were*, so ↶ can put them back without AI and without git.
+- **Git stays the long record:** what a commit sealed, later commits can only change visibly.
+
+### What none of this stops
+- On one PC under one user account there is no wall, only tripwires: an agent determined to change the words could edit the ledger and recompute the hash.
+- What the warning buys is that no accidental change goes unseen while a review is open, and a deliberate one shows in git history.
+- A file no review has open is not watched; the next `open` checks it and warns then.
+- A real lock would need a key the agent cannot reach, such as signing with your key at commit; that is out of proportion for this.
+
+## Where it lives
+- `Markdown/`: the renderer knows the markers and draws the sealed block, marked `ok` or `broken`.
+- `Server/SealedWords.cs`: parse, normalize, hash, the ledger, verify, and the writes that seal, re-seal and restore; `/api/docs/{id}/seal` and `/restore`.
+- The server watches each open document and raises `seal-changed`.
+- CLI: `edit-md verify <paths>`, `edit-md seal` for words from the chat.
+- Client: the 🔏 label with a `"seal": true` flag, as `open` and `point` are flags today; the sealed block's look; ✏️ and ↶ on it.
+- The edit-md skill: a section *Sealed words* — the `sealed` and `seal-changed` events, disagreeing beside the block, proposing a fix.
+- A one-line rule, for sessions where the skill is not loaded, offered rather than installed, since the install ships no rules.
+
+## Order, if it goes ahead
+1. **The format and `edit-md verify`:** markers, normalization, hash; the renderer shows sealed and broken blocks.
+2. **🔏 in the page:** seal from a comment, dictated or typed, and seal blocks that already stand; the `sealed` event; the ledger.
+3. **The watch and the warning:** the server watches open documents, a changed block in red with ↶, and `seal-changed` to the agent.
+4. **The skill section, the label's description, and the optional rule.**
+
+## Open
+1. **Names and icon:** 🔏 on both, the name telling them apart (your call, round 2) → *Word for word* and *In my words*.
+   **One label with a switch in the popup, or two labels?** → One label and the switch, *Word for word* by default, since that is what you first asked for: misheard words fixed, the rest as said. Two labels if you want a hotkey for each.
+   **The implicit reply:** I read your round-3 note's *refreshing* as *rephrasing*, and let only *In my words* rephrase, and only a garbled sentence; say if you meant something else.
+2. **Sealing from the chat:** should "put that in word for word" in the chat seal your message, through `edit-md seal` with the text copied by the agent? → Yes, since the agent takes part anyway; the marker notes `via chat`, and the caption says *sealed from the chat*, so you know your words passed through the agent once.
+3. **Where the ledger lives:** in the server's state on this PC, or a tracked file in the repo beside the document? → On this PC: a tracked ledger is one more file the agent edits, and git already keeps history for the team.
+4. **May the agent move a sealed block?** → Yes, with its words untouched; deleting it stays yours.
+5. **A broken block:** shown with ↶ offered, or restored at once? Both are viable, so by the settings rule it becomes ⚙ `seal.onBroken` → *offer ↶* by default: restoring by itself while the agent is mid-edit fights the agent.
+6. ~~**Where the hook lives.**~~ No hook: the server warns instead (your call, round 3).
+7. **Sealed words in plans:** should `/planup` and `/edit-md` treat 🔏 blocks as the plan's fixed requirements, quoted back in *Decided in review*? → Yes, at least as a line in each skill: the most useful place for your words is the plan that has to honour them.
