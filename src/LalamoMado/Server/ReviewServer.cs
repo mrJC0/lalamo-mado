@@ -402,6 +402,22 @@ public static class ReviewServer
             return Results.Ok(result);
         });
 
+        // Plan 23: the session's window again with a debugging port, for `edit-md debug` to watch a tab that says the server is gone while it is not.
+        api.MapPost("/docs/{docId}/debug", async (string docId, DocumentRegistry registry) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (registry.All.Any(d => d.BrowserConnected))
+                return Results.Conflict(new { error = "The session's review window is open, and Chrome ignores a debugging port on a profile already running: have the reviewer close that window (drafts survive), then run `debug` again." });
+            var url = DocUrl(baseUrl, document);
+            return await BrowserLauncher.OpenForDebuggingAsync(url, stopping) switch
+            {
+                null => Results.BadRequest(new { error = "`debug` needs Chrome, Chromium or Edge, and none was found." }),
+                { Port: { } port } launched => Results.Ok(new DebugLaunched(document.DocId, url, launched.Browser, port)),
+                _ => Results.Conflict(new { error = "Chrome opened no debugging port within 15 s, so a window of the session's profile is probably still open: have the reviewer close it, then run `debug` again." }),
+            };
+        });
+
         api.MapGet("/next", async (string? docId, int? timeout, DocumentRegistry registry, HttpContext http) =>
         {
             try
@@ -515,6 +531,7 @@ public static class ReviewServer
         finally
         {
             ServerStateFile.DeleteIfOwnedBy(instance);
+            ServerStateFile.DeleteDebugLogs();
         }
         return 0;
     }

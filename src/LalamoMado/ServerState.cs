@@ -22,6 +22,9 @@ public static class ServerStateFile
 
     public static string FilePath => Path.Combine(Directory, "server.json");
 
+    /// <summary>`edit-md debug` keeps a copy of what it prints here, until the server stops (plan 23).</summary>
+    public static string DebugLogDirectory => Path.Combine(Directory, "debug");
+
     public static ServerState? Read()
     {
         try
@@ -46,5 +49,18 @@ public static class ServerStateFile
     {
         if (Read()?.Instance == instance)
             File.Delete(FilePath);
+    }
+
+    /// <summary>Best effort: a watcher still writing keeps its file.</summary>
+    public static void DeleteDebugLogs()
+    {
+        try
+        {
+            if (System.IO.Directory.Exists(DebugLogDirectory))
+                System.IO.Directory.Delete(DebugLogDirectory, recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 }

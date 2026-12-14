@@ -38,6 +38,9 @@ public static class Commands
                                                         while the reviewer is busy → {shown: true | "offered"}
           edit-md status                                server + open docs
           edit-md events [docId]                        every event so far, delivered or not
+          edit-md debug <docId>                         only when the page says the server is gone while it is not: reopens the
+                                                        doc with a debugging port once the session's window is closed, and logs
+                                                        the tab until it closes, one JSON line per finding; launch with run_in_background
           edit-md stop                                  shut the server down
 
         Server state: $EDIT_MD_HOME, else <temp>/{{BuildChannel.Current.HomeName}}/<CLAUDE_CODE_SESSION_ID>/server.json
@@ -74,6 +77,7 @@ public static class Commands
                 "show" => await Show(Arguments.Parse(rest)),
                 "status" => await Relay(client => client.GetAsync("/api/status")),
                 "events" => await Events(Arguments.Parse(rest)),
+                "debug" => await Debug(Arguments.Parse(rest)),
                 "stop" => await Stop(),
                 _ => throw new UsageException($"Unknown command '{args[0]}'. Run `edit-md help`."),
             };
@@ -354,6 +358,22 @@ public static class Commands
     {
         var docId = args.Positional.FirstOrDefault();
         return Relay(client => client.GetAsync("/api/events" + (docId is null ? "" : $"?docId={Uri.EscapeDataString(docId)}")));
+    }
+
+    static async Task<int> Debug(Arguments args)
+    {
+        var docId = args.Positional.FirstOrDefault() ?? throw new UsageException("Usage: edit-md debug <docId>");
+        DebugLaunched launched;
+        using (var client = await Connect(TimeSpan.FromSeconds(5)))
+        {
+            if (client is null)
+                return NotRunning();
+            using var response = await client.PostAsync($"/api/docs/{Uri.EscapeDataString(docId)}/debug", new { });
+            if (!response.IsSuccessStatusCode)
+                return await FailFrom(response);
+            launched = (await response.Content.ReadFromJsonAsync<DebugLaunched>(Wire.Json))!;
+        }
+        return await TabWatcher.RunAsync(launched);
     }
 
     static async Task<int> Stop()

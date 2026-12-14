@@ -1,6 +1,6 @@
 ---
 feature: tab-diagnostics
-status: draft
+status: landed
 created: 2026-12-03
 ---
 # 23 Tab diagnostics — when the page and the server disagree
@@ -40,16 +40,26 @@ It becomes part of the edit-md skill, used only when that disagreement shows; no
 - an exception in `onMessages` or `onCaughtUp` goes to `console.error`, and the dot's title says *page error: <message>*, so the next occurrence names its cause without the watcher.
 
 ## Tasks
-- [ ] `client/api.js`: the split above — moved to plan 24, step 1 (2026-12-04); the rest waits until it fails to name a cause.
-- [ ] `edit-md debug <docId>` (`Cli/Commands.cs`): the server launches the browser with a free debugging port (`BrowserLauncher`, which knows the profile and the browser); the CLI attaches over `ClientWebSocket` and prints one JSON line per finding, exiting when the tab closes.
-- [ ] Skill (`onboarding/skills/edit-md/SKILL.md`): a short section *When the page says the server is gone*, with the trigger and the steps above.
-- [ ] `roundtrip.mjs`: a handler that throws shows *page error*, not *unreachable*; `debug` logs a thrown exception and a refused request from a test page.
+- [x] `client/api.js`: the split above — moved to plan 24, step 1 (2026-12-04), landed with it in `a31a0c9`.
+- [x] `edit-md debug <docId>` (`Cli/Commands.cs`): the server launches the browser with a free debugging port (`BrowserLauncher`, which knows the profile and the browser); the CLI attaches over `ClientWebSocket` and prints one JSON line per finding, exiting when the tab closes. Built 2026-12-11 — see *As built*.
+- [x] Skill (`onboarding/skills/edit-md/SKILL.md`): a short section *When the page says the server is gone*, with the trigger and the steps above.
+- [x] Tests: a handler that throws shows *page error*, not *unreachable* — in `roundtrip.mjs` since 24; `debug` logging a thrown and a caught exception, a 404 and a refused request — in `tests/e2e/debug.mjs`, its own script, as the server launches the browser there.
+- [ ] Real use: the next time a tab says the server is gone while it is not.
 
-## Open — your call
-1. **A CLI verb or a script beside the binary?** → the verb: no Node needed on the reviewer's PC, and the server already knows the profile and the browser; today's script needed both typed in by hand.
-2. **Its name** → `edit-md debug`, as it is for diagnosis only.
-3. **Where the log goes** → the background task's output, one JSON line each, plus a copy in the server's state folder that `stop` deletes.
-4. **Pausing on caught exceptions** slows the page a little → acceptable, as it runs only while diagnosing.
+## As built (2026-12-11)
+- **Server** (`POST /api/docs/{docId}/debug`): refuses while any tab of the session is connected; otherwise `BrowserLauncher.OpenForDebuggingAsync` starts the session's profile with `--remote-debugging-port=0` and reads the port Chrome writes into `DevToolsActivePort`, up to 15 s. No port by then means a window of the profile is still open, and it says so.
+- **Watcher** (`Cli/TabWatcher.cs`): finds the tab on that port, attaches, and logs until the tab closes. The dot, visibility, and Chrome freezing or resuming the tab come from a small probe in the page, reporting on change through a CDP binding; exceptions from the debugger's pauses, with `caught` and the top three frames; requests from the Network domain, with their time in ms.
+- **Beyond the list above:** `console.error` lines, since the page's own caught failures go there, and navigations, so a reload shows.
+- **Repeats** are keyed by everything but the timing and a URL's query, which the long poll changes every time.
+- **The copy** goes to `<state>/debug/<docId>-<time>.jsonl`; the server deletes the folder when it stops.
+- **Known noise:** each load logs a 404 for `/favicon.ico`.
+- **`tests/e2e/debug.mjs`**, 6 checks, headless Chrome: the refusal while a tab is connected, the attach and the dot, a thrown and a swallowed exception, a 404 and a refused request, the repeat rule, the exit on close and `stop` deleting the copy. `roundtrip.mjs` (68 checks) and the 257 unit tests still pass; `grouping.mjs`, the one that covers the ordinary launch in headed windows, was not run.
+
+## Decided in review (2026-12-11, "you can implement this")
+1. **A CLI verb**, not a script beside the binary: no Node needed on the reviewer's PC, and the server already knows the profile and the browser.
+2. **Named `edit-md debug`**, as it is for diagnosis only.
+3. **The log** goes to the background task's output, one JSON line each, plus a copy in the server's state folder that `stop` deletes.
+4. **Pausing on caught exceptions** slows the page a little; acceptable, as it runs only while diagnosing.
 
 ## Decisions / notes
 - From the ask (2026-12-03): the debugging approach becomes part of the edit-md skill, used conditionally once such issues occur.

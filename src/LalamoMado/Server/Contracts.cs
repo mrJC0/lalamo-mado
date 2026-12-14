@@ -256,6 +256,9 @@ public sealed record DocumentStatus(string DocId, int Round, string Path, string
 
 public sealed record ServerStatus(string Url, int Pid, string Instance, DateTimeOffset StartedAt, DocumentStatus[] Docs, string Channel, string? Commit);
 
+/// <param name="Port">Chrome's debugging port on 127.0.0.1, open to any local process while that window lives.</param>
+public sealed record DebugLaunched(string DocId, string Url, string Browser, int Port);
+
 public sealed record LocatedAnnotation(string Id, string? Lines);
 
 /// <param name="By"><c>reviewer</c> or <c>agent</c>.</param>

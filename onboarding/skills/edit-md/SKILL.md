@@ -170,6 +170,16 @@ It is kept for this PC unless `--scope repo|session|document` says otherwise; th
 An unknown key or a value the setting does not allow is refused with what is allowed.
 Propose a new setting only when none fits.
 
+## When the page says the server is gone
+Only when the reviewer says the dot is red or the page is stuck while `edit-md status` still lists the document, or `aborted` (`lost`) and `resumed` keep alternating while `status` says the tab is connected; never in an ordinary review.
+1. `edit-md status`: no server at all is the `server-stopped` row above, not this.
+2. Ask what hovering the dot says: *edit-md server unreachable*, *This document is no longer open on the server*, or *page error: …*, which names the cause already.
+3. Have the reviewer close the session's review window, as Chrome ignores a debugging port on a profile already running. Drafts survive; each open tab raises `aborted`, and separate runs still going are cancelled.
+4. Bash with `run_in_background: true`: `edit-md debug <docId>`. It reopens the document with a debugging port, the tab coming back raising `resumed`, and prints one JSON line per finding until the tab closes: the dot, visibility, Chrome freezing the tab, every exception (caught ones too), every failed request or status of 400 and up, a crash; repeats as the first three, then every fiftieth.
+5. When the reviewer says it happened again, or the watcher exits, read its output and name the cause.
+
+The port is open to any local process while that window lives: once done, have the reviewer close it, and the next `open` starts an ordinary one.
+
 ## Housekeeping
 - `edit-md status` — open docs, round, connection, pending events, and whether a `wait` covers each (`listening`).
 - `edit-md buttons <docId> --set` (`{"buttons": [{id, icon, name, description, by, repo, model, edit, allow, prompt, system, tellSession, maxTurns, maxBudgetUsd, timeoutSeconds, instructions}], "replace"?: true}` on stdin) sets send buttons for this review only; `--clear` drops them. Lasting lists live in `<git root>/.claude/edit-md/send_buttons.json` and `~/.claude/edit-md/send_buttons.json`. Offer this when the reviewer keeps needing the same way of answering.

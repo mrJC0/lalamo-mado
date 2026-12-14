@@ -2,6 +2,9 @@ namespace LalamoMado.Server;
 
 public sealed record BrowserLaunch(string Browser, bool NewWindow);
 
+/// <param name="Port">null when Chrome wrote no port within the grace: it handed the launch to a window of the profile already running.</param>
+public sealed record DebugLaunch(string Browser, int? Port);
+
 /// <summary>
 /// Reviews open in a dedicated Chromium profile, never in the user's everyday browser window.
 /// One profile per Claude Code session = one browser process per session, so its docs always land as tabs
@@ -53,8 +56,42 @@ public static class BrowserLauncher
             Detached.OpenWithSystemDefault(url);
             return new(DefaultBrowser, false);
         }
-        List<string> arguments = [$"--user-data-dir={ProfileDirectory}", "--no-first-run", "--no-default-browser-check", .. ExtraArguments()];
         newWindow &= DateTimeOffset.UtcNow - windowLaunchedAt > WindowStartupGrace;
+        Start(executable, url, newWindow);
+        return new(name, newWindow);
+    }
+
+    /// <summary>
+    /// The session's window again, with a debugging port Chrome picks and writes into the profile, for `edit-md debug` (plan 23).
+    /// Chrome hands a launch on a profile already running to that process and ignores the port, so the caller makes sure no window is open.
+    /// </summary>
+    /// <returns>null when no Chromium is found.</returns>
+    public static async Task<DebugLaunch?> OpenForDebuggingAsync(string url, CancellationToken cancel)
+    {
+        if (FindChromium() is not (string name, string executable))
+            return null;
+        var portFile = Path.Combine(ProfileDirectory, "DevToolsActivePort");
+        try
+        {
+            File.Delete(portFile);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+        Start(executable, url, newWindow: true, "--remote-debugging-port=0");
+        var deadline = DateTimeOffset.UtcNow + WindowStartupGrace;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (PortIn(portFile) is { } port)
+                return new(name, port);
+            await Task.Delay(200, cancel);
+        }
+        return new(name, null);
+    }
+
+    static void Start(string executable, string url, bool newWindow, params string[] more)
+    {
+        List<string> arguments = [$"--user-data-dir={ProfileDirectory}", "--no-first-run", "--no-default-browser-check", .. ExtraArguments(), .. more];
         if (newWindow)
         {
             windowLaunchedAt = DateTimeOffset.UtcNow;
@@ -63,7 +100,20 @@ public static class BrowserLauncher
         arguments.Add(url);
         MicrophoneGrant.AllowIn(ProfileDirectory, url);
         Detached.Start(executable, arguments);
-        return new(name, newWindow);
+    }
+
+    /// <summary>The first line of Chrome's DevToolsActivePort; null while the file is missing or half written.</summary>
+    static int? PortIn(string portFile)
+    {
+        try
+        {
+            using var reader = new StreamReader(new FileStream(portFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return int.TryParse(reader.ReadLine(), out var port) && port > 0 ? port : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     static (string Name, string Executable)? FindChromium()
