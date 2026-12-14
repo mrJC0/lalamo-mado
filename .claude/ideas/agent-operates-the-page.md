@@ -179,7 +179,7 @@ Your own extensions need no setting, since an empty folder loads nothing; a repo
 5. **Unseen changes: experimental, or a ⚙ setting of its own, on by default?** It is page-side and costs no tokens until submit. → I'd make it its own setting, on.
 6. **How does rung 4 learn which seams to build?** → On each 🎨 request, the agent notes in one line how deep it had to go and which seam it lacked; after five or ten, the seams worth building pick themselves.
 7. **Should `show` bring its tab to the front when the reviewer is in another one?** A page cannot do that reliably; CDP can.
-8. **Becomes a plan** via `/planup` once this talk settles, probably rung 1 and the repo colour first and the rest parked.
+8. **Becomes a plan** once this talk settles, probably rung 1 and the repo colour first and the rest parked.
 
 ## Outside this idea
 - **`+ General` had no hotkey** (review 2026-12-03). It now opens with Alt+G, rebindable in ⚙ under Hotkeys, and the button's hover names the key.

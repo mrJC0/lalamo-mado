@@ -3,8 +3,8 @@
   "rules": {
     "use-project-planner.md": {
       "source": "use-project-planner",
-      "hash": "afad90ece77f978df7b4dbf7890a40d6c382e227",
-      "deployed": "2026-10-20"
+      "hash": "e073133d1b2a54bd2386e35a8955bc6a08434c42",
+      "deployed": "2026-12-14"
     },
     "use-project-journal-instead-of-auto-memory.md": {
       "source": "use-project-journal-instead-of-auto-memory",

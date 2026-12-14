@@ -22,7 +22,7 @@ Raw, as dictated; misheard words left in (*ships* = chips, *charts* = chats).
 - **The thread panel** ⤢ (`client/thread.js`): one chat in full.
 - **`edit-md thread`** and *Show* (`--thread aN`): the agent finds a chat for you when asked in words.
 
-## Sketch — to be worked out with /planup
+## Sketch — to be worked out in review
 - **Opened by** a button at the end of the strip, a hotkey, and perhaps a long hover over the strip; Esc or a click outside closes it.
 - **The overlay** covers the page: a grid of cards, one per chat, each with its label, its passage and as many turns as fit, newest last; ⏳, ● and 📌 as on the chips.
 - **Search** at the top, focused on open: it filters the cards by any word in any turn, the passage or the label, and highlights the hits.
@@ -30,13 +30,13 @@ Raw, as dictated; misheard words left in (*ships* = chips, *charts* = chats).
 - **Order:** as the strip, or last active; grouped by section of the document, perhaps.
 - **The agent's part:** none needed; the page has every thread already.
 
-## Open — for /planup
+## Open
 1. Hover, click or hotkey to open it, and which one by default (a ⚙ setting if two are viable)?
 2. How much of each chat a card shows: the last turns, or the turns matching the search?
 3. Does it replace `+N ▾`, or sit beside it?
 4. One overlay for this document, or every open document of the session?
 
 ## Tasks
-- [ ] Work it out with `/planup`, reviewed in edit-md.
+- [ ] Work it out as a plan, reviewed in edit-md.
 
 ## Decisions / notes

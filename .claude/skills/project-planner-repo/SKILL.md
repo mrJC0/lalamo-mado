@@ -30,9 +30,9 @@ Create `<plans>/` and seed `<plans>/CLAUDE.md` from three setup questions:
 - **Numbering or location overrides?** Anything non-default is recorded in CLAUDE.md.
 Then install the routing rule: `/import-lib-rule use-project-planner` (or `/setup-project-planner` to land the rule and the skill together) — but skip this when `<plans>/CLAUDE.md` forbids it, as a `.claude`-tier repo must, since a user-scope rule loads in every project and leaks the routing globally.
 
-## Author a plan — via /planup
-Don't reimplement the planning pass: `/planup <feature>` researches under plan mode and reviews the draft with `/edit-md` before the normal approval.
-With the project-planner rule active, `/planup` lands its plan in the canonical `<plans>/NN_<feature>.md` (this shape) instead of the ghostly global plan file:
+## Author a plan — `new <feature>`
+Research the feature with read-only tools, grounded in real files and reusable patterns.
+Write the draft straight into `<plans>/NN_<feature>.md`, never the ghostly global plan file, in this shape:
 ```markdown
 ---
 feature: <feature>
@@ -48,12 +48,13 @@ created: <YYYY-MM-DD>
 
 ## Decisions / notes
 ```
+Then review it: Read and follow `C:/Users/jcernohub/.claude/skills/edit-md/SKILL.md` with the plan file as its path; it is user-only, so read it rather than call it.
 `status` moves draft → active → landed → validated; approve to implement only once it holds.
-If commit-per-iteration is on, each applied `/planup` review round is a small commit of just the plan file on its `plan/<feature>` branch.
+If commit-per-iteration is on, each applied review round is a small commit of just the plan file on its `plan/<feature>` branch.
 The granularity is deliberate: the per-iteration history is a record to mine later for how these plan files actually get worked.
 
-## Graduate a plan made without /planup
-A raw plan-mode plan (no `/planup`) lands in the global `plansDirectory` (default `~/.claude/plans/`), where project-scoping is unreliable — don't leave it there.
+## Graduate a plan made in plan mode
+A plan-mode plan lands in the global `plansDirectory` (default `~/.claude/plans/`), where project-scoping is unreliable — don't leave it there.
 `graduate` → promote the latest global plan file into a canonical `<plans>/NN_<feature>.md` (assign `NN`, `status: active`), then offer to delete the global copy.
 An auto-capture hook on `ExitPlanMode` is possible, but its firing is version-dependent and the plan's tool-input field name is unconfirmed — verify with a one-line echo hook before trusting it; guidance-graduation is the default.
 

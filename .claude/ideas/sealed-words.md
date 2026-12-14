@@ -149,4 +149,4 @@ It makes its case later only if warnings after the fact prove not enough, for in
 4. **May the agent move a sealed block?** → Yes, with its words untouched; deleting it stays yours.
 5. **A broken block:** shown with ↶ offered, or restored at once? Both are viable, so by the settings rule it becomes ⚙ `seal.onBroken` → *offer ↶* by default: restoring by itself while the agent is mid-edit fights the agent.
 6. ~~**Where the hook lives.**~~ No hook: the server warns instead (your call, round 3).
-7. **Sealed words in plans:** should `/planup` and `/edit-md` treat 🔏 blocks as the plan's fixed requirements, quoted back in *Decided in review*? → Yes, at least as a line in each skill: the most useful place for your words is the plan that has to honour them.
+7. **Sealed words in plans:** should `/project-planner` and `/edit-md` treat 🔏 blocks as the plan's fixed requirements, quoted back in *Decided in review*? → Yes, at least as a line in each skill: the most useful place for your words is the plan that has to honour them.

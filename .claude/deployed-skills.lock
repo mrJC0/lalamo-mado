@@ -3,9 +3,9 @@
   "skills": {
     "project-planner-repo": {
       "source": "project-planner",
-      "hash": "adc53cb519f11b778dff06d3d2aec45a7db9a335",
+      "hash": "b47086444a3b85cdae5a344198a580b5c68ead52",
       "unsilenced": true,
-      "deployed": "2026-10-20"
+      "deployed": "2026-12-14"
     }
   }
 }
