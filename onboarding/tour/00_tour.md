@@ -40,11 +40,12 @@
 |---|---|
 | 1 · Comment and ask | select text, label it, Send now, follow up, drafts |
 | 2 · Blocks and stamps | Alt+click, the label palette, tagging many blocks fast |
-| 3 · Rounds and changes | Change, Remove, Insert; Apply & review; what changed since you last looked |
+| 3 · Rounds and changes | Change, Remove, Insert; Apply & review; what changed since you last looked, and why; ↶ to take a change back |
 | 4 · Marks and Seek | the agent's highlights; 🔍 Seek |
 | 5 · Who answers | separate runs and briefs; skills in a comment |
-| 6 · Dictation | Ctrl+D, ✨ Fix, a glossary that learns |
-| 7 · Settings and your own page | ⚙, asking the agent to change a setting, your own labels and page |
+| 6 · Dictation | Ctrl+D, ✨ Fix, a glossary that learns, a microphone only where you are |
+| 7 · Settings and your own page | ⚙, asking the agent to change a setting, the theme and code colours, your own labels and page |
+| 8 · Around the page | chats in the top bar, *take me there*, links that open, 📂 Find & open, 📋 copy |
 
 - New to it? Start with 1: every other page builds on it.
 - Page 5 starts a few separate `claude -p` runs; they use your plan like any run.

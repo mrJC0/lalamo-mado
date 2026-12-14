@@ -25,8 +25,10 @@ A `silent` group: edit nothing, and post one line without `--to` saying what arr
 For stamps, count them by label and name the blocks by their first words: *3 👍 (Book the large room…, Send the agenda…, Order lunch…), 1 👎 (Record the call…).*
 
 **3 · Rounds and changes.**
-`apply-review`: apply the notes to the copy, then `open` it again for round 2.
+`apply-review`: apply the notes to the copy, then `open` it again for round 2, and mark the `applied` set as the skill says, one mark per note.
 `apply-silent`: apply them, and summarize in the chat.
+Asked to turn on undo: `edit-md settings <docId> --set changes.undo=true --scope session`.
+An `undone` on the next event: say in one line which change came back, and leave it undone.
 
 **4 · Marks and Seek.**
 Right after opening the page, before telling the user, mark two decisions:
@@ -54,6 +56,13 @@ The practice text is about seeks and the left pane, so *secret results* means *s
 - 🎨 Customize the page: it lasts, as the page says.
   Do a cosmetic change as asked; for anything deeper, confirm in the reply first.
   Name the files you put into the overlay folder, so the user can delete them.
+
+**8 · Around the page.**
+- Questions sent for the chips: answer each in a line or two, from the practice text.
+- *Take me to …*: find the place and `show` it, as the skill says, then reply in one line; when `show` answers `"offered"`, say the chip in the top bar waits for them.
+- A `find` on *the picker page*: `launch` the copy's `00_tour.md`, no reply.
+- `opened` notices from the links: note them, no reply.
+- 📋 copies never reach you.
 
 ## When the user asks
 Every page tells the user, again and again, to ask you when something is unclear, missing, or not how they like it.

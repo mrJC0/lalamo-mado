@@ -37,8 +37,18 @@ Every step works on [the practice text](#practice-text) at the end of this page.
 ### Round 2
 - ![see] A bar in the document's left margin, beside a block: added or changed.
 - ![see] A short tick in the same margin, between blocks: one was removed there.
-- ![see] The left pane: each change, under the heading it falls in, and what the block said before.
-- ![click] **Changes** at the top left, beside the file name, hides and shows the marks.
+- ![see] The left pane: each change under the heading it falls in, its removed words struck and the new ones tinted.
+- ![chat] *Show me before and after instead* — or ⚙ → *Changes* → *What a changed block's card shows* → *Before and after*.
+- ![see] A mark on each change in the agent's *applied* set, listed in the left pane: which of your notes it answers, and what the agent did for it.
+- ![click] **Changes** at the top left, beside the file name, hides and shows the marks of what changed.
+
+### Optional: take a change back
+- ![chat] *Turn on undo for changes*: it is off by default, as ⚙ → *Changes* → *↶ on a change puts its block back*.
+- ![click] **↶**, at the top right of a change's card in the left pane.
+- ![see] The block says again what it said before, written into the file with no AI in the path.
+- ![agent] Hears of it with your next send, or with **Approve**, and says which change you took back.
+
+### Done
 - ![click] **Approve**, at the top right: nothing more to change.
 
 > ![ask] **Not sure, or want it different? Just ask.**\

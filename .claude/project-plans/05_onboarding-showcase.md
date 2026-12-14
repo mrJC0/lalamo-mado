@@ -94,11 +94,11 @@ Next in 01's order, before rung 2 of *agent operates the page*.
 - **The role picture** `img/p8-around.svg` from `draw.mjs`, in light and dark.
 
 ### Steps & gates
-1. **Pages 3, 6 and 7, and the picker's rows.**
+1. **Pages 3, 6 and 7, and the picker's rows.** *Built 2026-12-11; gate checked against `Settings.cs` and the page's own titles.*
    *Gate:* every new step names its control's exact place and the ⚙ wording as `Settings.cs` has it; every new icon explains itself on hover.
-2. **Page 8, its picture, the overview's box and the guide.**
+2. **Page 8, its picture, the overview's box and the guide.** *Built 2026-12-11; gate checked on a copy of the tour served by the dev binary: `00_tour.md` and `06_dictation.md` resolve there.*
    *Gate:* page 8 stands on its own, as every page does; its links and paths resolve inside the tour's copy folder.
-3. **Walk the changed pages** — 3, 6, 7 and 8 — with `/edit-md-dev tour` after `scripts/deploy-dev.ps1`, and fix what does not match.
+3. **Walk the changed pages** — 3, 6, 7 and 8 — with `/edit-md-dev tour` after `scripts/deploy-dev.ps1`, and fix what does not match. *Looked over 2026-12-14 on the dev build from `1bff213-dirty`: fine, no fixes. The steps were not tried one by one: each feature they teach was tried in real use as it landed (24, 25, 26, 01's item 10).*
    *Gate:* each step does what its page says, in your run.
    This settles the deferred run-through for those pages; 1, 2, 4 and 5 are unchanged and stay as walked before.
 4. **Release:** install from the commit that lands it, which also brings 26 to the release.
@@ -106,6 +106,14 @@ Next in 01's order, before rung 2 of *agent operates the page*.
 ### Not in this step
 - The help overlay and localization tasks above: they stay open in this plan, untouched.
 - A page error (24, step 1): it shows only when something breaks.
+
+### As built — steps 1 and 2 (2026-12-11)
+- **Page 3:** round 2 shows the words on change cards, *Before and after* by asking, and the `applied` marks; *Optional: take a change back* with ↶; Approve moved to a short *Done* section, so skipping the optional part still ends the page.
+- **Page 6:** *Only where you are* sits between *Speak a comment* and *Spoken and typed*, on the comment still open; the dashed 🎤 shows only while the page stays in view beside the chat, as coming back resumes at once.
+- **Page 7:** *Look* — the theme, either way, so a page already dark still shows the change; the code colours on a JSON block added to the practice text; the space beside the text. The repo's icon and colour are a note, as the tour's copies sit outside any repo and show neither.
+- **Page 8:** `08_around-the-page.md` as proposed; its practice text has two sentences to ask about, *the picker page*, `06_dictation.md` written plainly, a link to `00_tour.md`, a table and a JSON block. Picture `img/p8-around.svg`: *take me to the table*, the table flashed, two chat chips.
+- **Overview:** under *Threads keep your thinking apart*, a line on the chips and *take me to …*, then page 8's box; under *The file stays on disk*, a line on links and paths.
+- **`GUIDE.md`:** page 3's `applied` marks, undo turned on for the session, `undone` reported in one line; page 8's sends, `show`, the `find` on the picker, and `opened` noted.
 
 ### Decided in review (2026-12-09, approved unannotated)
 1. **One new page 8**, not the new features spread over pages 1–7: none of the seven is about moving around the page, and page 1 stays the shortest way into the loop.

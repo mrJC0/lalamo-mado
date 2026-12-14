@@ -209,6 +209,24 @@ const toggle = (y, on) =>
   `<rect x="420" y="${y - 2}" width="26" height="13" rx="6.5" ${on ? `fill="${SEE}"` : `class="bar"`}/><circle cx="${on ? 439 : 427}" cy="${y + 4.5}" r="4.5" fill="${WHITE}"/>` +
   (on ? `<rect x="415" y="${y - 7}" width="36" height="23" rx="11.5" fill="none" stroke="${SEE}" stroke-opacity=".45" stroke-width="2"/>` : "");
 
+const chatChip = (x, glyph, state) =>
+  `<rect x="${x}" y="60" width="40" height="12" rx="6" fill="${YOU}" fill-opacity=".15" stroke="${YOU}" stroke-width="1"/>` + emoji(glyph, x + 8, 69, 8) +
+  `<rect x="${x + 15}" y="64" width="14" height="4" rx="2" class="bar"/>` + (state ? emoji(state, x + 35, 69, 7) : "");
+const tableRow = (y) => [0, 1, 2].map((column) => `<rect x="${312 + column * 46}" y="${y}" width="36" height="6" rx="3" class="bar"/>`).join("");
+
+picture("p8-around.svg", {
+  title: "You ask to be taken to the table; the agent finds it and answers with edit-md show; the page scrolls there and flashes it, and each chat keeps its chip in the top bar",
+  youDo: "“take me to the table”",
+  agentGets: "where you want to go",
+  agentDoes: "edit-md show",
+  youSee: ["the page jumps there,", "the table flashes"],
+  page: browser(chatChip(330, "❓", "●") + chatChip(376, "💬", "⏳") +
+    `<rect x="306" y="84" width="120" height="7" rx="3.5" class="bar"/>` +
+    `<rect x="304" y="100" width="146" height="46" rx="4" fill="${SEE}" fill-opacity=".1" stroke="${SEE}" stroke-width="2"/>` +
+    `<rect x="299" y="95" width="156" height="56" rx="7" fill="none" stroke="${SEE}" stroke-opacity=".35" stroke-width="3"/>` +
+    [108, 120, 132].map(tableRow).join("") + `<path d="M306 115h140M306 127h140" class="line" stroke-width=".8"/>`),
+});
+
 picture("p7-settings.svg", {
   title: "You ask for compact cards in plain words; the agent changes the setting, and the tick in ⚙ moves while you watch",
   youDo: "“compact cards, please”",

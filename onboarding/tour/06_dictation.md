@@ -27,6 +27,13 @@ Every step works on [the practice text](#practice-text) at the end of this page.
 - ![click] **CZ** / **EN** beside the microphone picks the language.
 - ![key] Ctrl+D again stops.
 
+### Only where you are
+- ![click] **🎤** in an open comment, and ![speak] start a remark.
+- ![click] Your Claude Code chat, and keep talking.
+- ![see] With the page still in view beside it, 🎤 has a dashed red border while you are away: the page listens only in the window you are in.
+- ![click] Into this page again, and go on speaking: it carries on in the same box, and nothing you said in the chat is in it.
+- ![see] ⚙ → *Dictation* → *Listen only in the window you are in*; off, it keeps listening while you are elsewhere.
+
 ### Spoken and typed
 - ![type] Retype one of your spoken words by hand.
 - ![click] **Send now**.

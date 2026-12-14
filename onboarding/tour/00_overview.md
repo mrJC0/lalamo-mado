@@ -57,6 +57,7 @@ Scratch both: ~~children~~ ~~petroleum~~ **AI-powered developer attention** is.
 - The page renders the file; nobody pastes it back and forth.
 - The agent receives `{label, text, quote, lines}` and reads only the lines it needs.
 - Its context stays clean for the work, instead of filling with copies of the document.
+- A link or a path written in the text opens with a click: another `.md` as a review tab of its own, any other file in its program, with no AI in the path.
 
 ### You decide when the agent acts
 - **Send now** asks one thing and gets one answer, mid-read.
@@ -72,6 +73,11 @@ Scratch both: ~~children~~ ~~petroleum~~ **AI-powered developer attention** is.
 - Topics don't interleave in one long chat: every question sits with its answer, where it belongs in the text.
 - One session answers all of them: the agent that makes the edits has heard every thread, so what you settle in one carries into the others and into the edit.
 - The page and the chat are that one session too: what you say in either, the agent knows.
+- Each chat keeps a chip in the top bar, and hovering one shows where it stands; *take me to …* has the agent show you any place, in the page or in a thread.
+
+> ![try]\
+> **Page 8 · Around the page.** Find a chat among many in the top bar, have the agent take you to a place, open what the text points at, and copy what you read.\
+> *Open it:* hold **Alt**, click this box, then **Send now**.
 
 ### Every round shows what changed
 - The agent edits the file and opens it again as the next round.

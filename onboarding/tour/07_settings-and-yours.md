@@ -23,6 +23,15 @@ Every step works on [the practice text](#practice-text) at the end of this page.
 > ![mic] **Say it, don't type it.**\
 > *Here:* **⚙ Ask for a setting…**, then **Ctrl+D**: *make the cards one line each*.
 
+### Look
+- ![chat] *Switch to the dark theme*, or to the light one if the page is dark already.
+- ![agent] Changes ⚙ → *Look* → *Theme*, for this session only in the tour.
+- ![see] The page changes colour while you watch.
+- ![see] The JSON block in [the practice text](#practice-text) stays in VS Code's Dark+ whatever the theme, as VS Code's editor shows code.
+- ![chat] *Code in the page's colours*: ⚙ → *Look* → *Colours of code blocks* → *Follow the page's theme*.
+- ![chat] *More space beside the text*: ⚙ → *Look* → *Space beside the text, in % of its column*.
+- ![see] In your own repos, `/setup-repo-icon` gives each its icon and colour: the icon leads the tab's title, and the colour shows behind the file name, as ⚙ → *Look* → *How the repo's colour shows* says. The tour's copies sit outside any repo, so they show neither.
+
 ### Hotkeys
 - ![see] **Hotkeys**, a section of ⚙: every key the page reacts to, read-only.
 - ![chat] Ask the agent to rebind one: every hint in the page follows.
@@ -51,8 +60,8 @@ Every step works on [the practice text](#practice-text) at the end of this page.
 ### Your own page — optional, and it lasts
 - ![click] **🎨 Customize the page…**, in ⚙ under *Expert*, at the bottom.
 - ![type] How the page should look or behave, such as *a larger font in the right pane*.
-- ![agent] Edits copies of the page's files in your overlay folder, `~/.claude/edit-md/client/`, which a reinstall keeps.
-- ![chat] To undo, ask it to, or delete the copies.
+- ![agent] Writes the change into `custom.css` in your overlay folder, `~/.claude/edit-md/client/`, which a reinstall keeps; only what a stylesheet cannot do goes into copies of the page's files there.
+- ![chat] To undo, ask it to, or delete what it wrote there.
 
 ### Good to know
 - The page is plain HTML, JavaScript and CSS, with no build step.
@@ -72,6 +81,10 @@ Every step works on [the practice text](#practice-text) at the end of this page.
 Some read with the outline open; some hide it.
 Some send every note at once; some batch them.
 The page should fit how you read.
+
+```json
+{ "outline": "open", "notes": "batched", "theme": "dark" }
+```
 
 [select]: img/select.svg "Select: drag across the text"
 [click]: img/click.svg "Click: a button, a chip, or a block with Alt held"
