@@ -373,7 +373,10 @@ body[data-repo-color="tint"] :is(#left, #side) { background: color-mix(in srgb, 
 #thread-panel .thread-turns { flex: 1; min-height: 0; overflow: hidden auto; font-size: 14px; line-height: 1.5; }
 .thread-turns .excerpt { padding-left: 8px; border-left: 3px solid var(--anno-active); color: var(--muted); }
 .thread-reply { display: flex; flex-direction: column; gap: 6px; }
-.thread-reply textarea { width: 100%; resize: none; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+.thread-reply textarea { width: 100%; resize: none; overflow-y: auto; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+#thread-panel .reply-splitter { flex: none; height: 10px; margin: -9px 0 -7px; cursor: ns-resize; }
+#thread-panel .reply-splitter::before { content: ""; display: block; width: 40px; height: 3px; margin: 4px auto 0; border-radius: 2px; background: var(--border); }
+#thread-panel .reply-splitter:hover::before { background: var(--accent); }
 .thread-reply .actions { display: flex; gap: 6px; }
 .thread-reply .mic[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: #fff; animation: mic-pulse 1.4s ease-in-out infinite; }
 .thread-reply .mic-language { font-size: 11px; padding: 2px 6px; }

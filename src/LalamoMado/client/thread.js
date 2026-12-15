@@ -2,10 +2,10 @@
 // The large panel floats over the upper two thirds of the document column and is the thread's chat; the small card opens from a highlight in the document.
 
 import { paintCode } from "./code.js";
-import { placedBox, documentColumn, underTheBar, lowerThirdTop, COLUMN_MARGIN } from "./floating.js";
+import { placedBox, sizedBox, documentColumn, underTheBar, lowerThirdTop, COLUMN_MARGIN } from "./floating.js";
 import { keyOf, onHotkeysChange, pressed } from "./hotkeys.js";
 import { onBoxOpened, stopDictation } from "./mic.js";
-import { preference } from "./prefs.js";
+import { onPreferenceChange, preference } from "./prefs.js";
 import { bindRemembering } from "./remember.js";
 import { trackSources } from "./spoken.js";
 
@@ -16,22 +16,34 @@ const panelTurns = panel.querySelector(".thread-turns");
 const replyForm = panel.querySelector(".thread-reply");
 const replyText = replyForm.querySelector("textarea");
 const replySend = replyForm.querySelector('button[type="submit"]');
+const replySplitter = panel.querySelector(".reply-splitter");
 const card = document.querySelector("#thread-card");
 const cardTurns = card.querySelector(".thread-turns");
 const GAP_ABOVE_POPUP = 8;
-const CARD_WIDTH = 380;
-const CARD_HEIGHT = 320;
 const CARD_MARGIN = 12;
+const TURNS_LEAST_HEIGHT = 60;
+
+// The height the reviewer dragged the reply box to, its least once it grows with its text; null for its two rows.
+let replyLeastHeight = null;
 
 const box = placedBox(panel, {
   keys: ["panel.thread.box"],
-  notDragFrom: ".thread-turns",
+  notDragFrom: ".thread-turns, .reply-splitter",
   dockedBox: () => {
     const column = documentColumn();
     const top = underTheBar();
     return { left: column.left + COLUMN_MARGIN, top, width: column.width - 2 * COLUMN_MARGIN, height: lowerThirdTop() - GAP_ABOVE_POPUP - top };
   },
+  alsoKeep: {
+    read: () => ({ replyHeight: replyLeastHeight }),
+    apply: (kept) => {
+      replyLeastHeight = kept?.replyHeight ?? null;
+      fitReplyBox();
+    },
+  },
 });
+
+const cardBox = sizedBox(card, { key: "panel.threadCard.size", defaultSize: { width: 380, height: 320 } });
 
 export const replyBox = {
   textarea: replyText,
@@ -39,8 +51,53 @@ export const replyBox = {
   language: replyForm.querySelector(".mic-language"),
   skillsButton: replyForm.querySelector(".skills-toggle"),
   isOpen: () => !panel.hidden,
-  sources: trackSources(replyText),
+  sources: trackSources(replyText, { changed: fitReplyBox }),
 };
+
+/** At least two rows or the dragged height; growing with its text by ⚙ up to half the panel; never so tall the turns vanish. */
+function fitReplyBox() {
+  if (panel.hidden) return;
+  const sharedWithTurns = replyText.offsetHeight + panelTurns.offsetHeight;
+  replyText.style.height = "";
+  const twoRows = replyText.offsetHeight;
+  const most = Math.max(twoRows, sharedWithTurns - TURNS_LEAST_HEIGHT);
+  const least = Math.min(Math.max(twoRows, replyLeastHeight ?? 0), most);
+  replyText.style.height = `${least}px`;
+  if (preference("chats.replyGrows", true)) {
+    const wanted = replyText.scrollHeight + replyText.offsetHeight - replyText.clientHeight;
+    replyText.style.height = `${Math.min(Math.max(least, wanted), Math.max(least, panel.clientHeight / 2))}px`;
+  }
+}
+
+replyText.addEventListener("input", fitReplyBox);
+onPreferenceChange("chats.replyGrows", fitReplyBox);
+new ResizeObserver(fitReplyBox).observe(panel);
+
+replySplitter.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  replySplitter.setPointerCapture(event.pointerId);
+  const startY = event.clientY;
+  const startHeight = replyText.offsetHeight;
+  const move = (moved) => {
+    const most = replyText.offsetHeight + panelTurns.offsetHeight - TURNS_LEAST_HEIGHT;
+    replyLeastHeight = Math.round(Math.min(Math.max(startHeight - (moved.clientY - startY), 0), most));
+    fitReplyBox();
+  };
+  replySplitter.addEventListener("pointermove", move);
+  replySplitter.addEventListener(
+    "lostpointercapture",
+    () => {
+      replySplitter.removeEventListener("pointermove", move);
+      box.markIfChanged();
+    },
+    { once: true },
+  );
+});
+replySplitter.addEventListener("dblclick", () => {
+  replyLeastHeight = null;
+  fitReplyBox();
+  box.markIfChanged();
+});
 
 const remembering = bindRemembering({
   field: replyText,
@@ -89,6 +146,7 @@ export function openThreadPanel(id, { reply = false } = {}) {
   shownTurnCount = 0;
   renderedPanel = "";
   renderPanel();
+  fitReplyBox();
   callbacks.onOpened(id, { panel: true });
   // With ⚙ "dictate as soon as a comment opens", any way of opening the chat is a way of answering in it.
   const answering = reply || preference("dictation.always", false);
@@ -103,9 +161,11 @@ export function openThreadCard(id, { x, y }) {
   renderedCard = "";
   renderCard();
   callbacks.onOpened(id, { panel: false });
+  cardBox.fit();
+  const { width, height } = cardBox.size();
   Object.assign(card.style, {
-    left: `${Math.max(CARD_MARGIN, Math.min(x, window.innerWidth - CARD_WIDTH - CARD_MARGIN))}px`,
-    top: `${Math.max(CARD_MARGIN, Math.min(y + CARD_MARGIN, window.innerHeight - CARD_HEIGHT - CARD_MARGIN))}px`,
+    left: `${Math.max(CARD_MARGIN, Math.min(x, window.innerWidth - width - CARD_MARGIN))}px`,
+    top: `${Math.max(CARD_MARGIN, Math.min(y + CARD_MARGIN, window.innerHeight - height - CARD_MARGIN))}px`,
   });
 }
 

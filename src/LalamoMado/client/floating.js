@@ -25,13 +25,15 @@ export function resetAllFloatingBoxes() {
  * @param keys the preference keys this box may keep its place under
  * @param dockedBox where it sits until a place is kept
  * @param notDragFrom selector of what a press on must not move the box, beyond the controls every box has
+ * @param alsoKeep more of the box kept with its place: `read()` what to keep, `apply(kept)` with what was kept, or null on reset
  */
-export function placedBox(element, { keys, dockedBox, notDragFrom = "" }) {
+export function placedBox(element, { keys, dockedBox, notDragFrom = "", alsoKeep = { read: () => ({}), apply: () => {} } }) {
   const placeToggle = element.querySelector(".place-toggle");
   const placeMenu = element.querySelector(".place-menu");
   const undraggable = ["button, textarea, input, select, .place-menu, .pop-edge", notDragFrom].filter(Boolean).join(", ");
   let shownKey = keys[0];
   let settledBox = null;
+  let settledAlsoKept = "";
   for (const key of keys) everyKey.add(key);
 
   function closeMenu() {
@@ -41,47 +43,23 @@ export function placedBox(element, { keys, dockedBox, notDragFrom = "" }) {
     return wasOpen;
   }
 
-  function currentBox() {
-    const { left, top, width, height } = element.getBoundingClientRect();
-    return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) };
-  }
-
-  function applyBox({ left, top, width, height }) {
-    Object.assign(element.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-  }
-
   function settle(box) {
-    applyBox(box);
-    settledBox = currentBox();
+    applyBox(element, box);
+    settledBox = boxOf(element);
+    settledAlsoKept = JSON.stringify(alsoKeep.read());
     placeToggle.classList.remove("changed");
   }
 
-  function markIfMoved() {
-    const now = currentBox();
-    placeToggle.classList.toggle("changed", Object.keys(now).some((side) => Math.abs(now[side] - settledBox[side]) > 1));
-  }
-
-  function followPointer(event, reshape) {
-    event.preventDefault();
-    const handle = event.currentTarget;
-    const origin = { x: event.clientX, y: event.clientY, box: currentBox() };
-    handle.setPointerCapture(event.pointerId);
-    const move = (moved) => applyBox(clampToViewport(reshape(origin.box, moved.clientX - origin.x, moved.clientY - origin.y)));
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener(
-      "lostpointercapture",
-      () => {
-        handle.removeEventListener("pointermove", move);
-        markIfMoved();
-      },
-      { once: true },
-    );
+  function markIfChanged() {
+    const now = boxOf(element);
+    const moved = Object.keys(now).some((side) => Math.abs(now[side] - settledBox[side]) > 1);
+    placeToggle.classList.toggle("changed", moved || JSON.stringify(alsoKeep.read()) !== settledAlsoKept);
   }
 
   element.addEventListener("pointerdown", (event) => {
     if (!placeMenu.hidden && !event.target.closest(".place-menu, .place-toggle")) closeMenu();
     if (event.target.closest(undraggable)) return;
-    followPointer(event, (start, dx, dy) => ({ ...start, left: start.left + dx, top: start.top + dy }));
+    followPointer(event, element, (start, dx, dy) => ({ ...start, left: start.left + dx, top: start.top + dy }), markIfChanged);
   });
   placeToggle.addEventListener("click", () => {
     if (closeMenu()) return;
@@ -89,30 +67,93 @@ export function placedBox(element, { keys, dockedBox, notDragFrom = "" }) {
     placeToggle.setAttribute("aria-expanded", "true");
   });
   for (const edge of element.querySelectorAll(".pop-edge")) {
-    edge.addEventListener("pointerdown", (event) => followPointer(event, (start, dx, dy) => resizedBox(start, edge.dataset.edge, dx, dy)));
+    edge.addEventListener("pointerdown", (event) => followPointer(event, element, (start, dx, dy) => resizedBox(start, edge.dataset.edge, dx, dy), markIfChanged));
   }
   window.addEventListener("resize", () => {
-    if (!element.hidden) applyBox(clampToViewport(currentBox()));
+    if (!element.hidden) applyBox(element, clampToViewport(boxOf(element)));
   });
 
   return {
     place(key) {
       shownKey = key;
       closeMenu();
-      settle(clampToViewport(preference(key, null) ?? dockedBox()));
+      const kept = preference(key, null);
+      if (kept) alsoKeep.apply(kept);
+      settle(clampToViewport(kept ?? dockedBox()));
     },
     keep(scope) {
       closeMenu();
-      settle(currentBox());
-      savePreference(scope, shownKey, settledBox);
+      settle(boxOf(element));
+      savePreference(scope, shownKey, { ...settledBox, ...alsoKeep.read() });
     },
     reset() {
       closeMenu();
       for (const scope of SCOPES) savePreference(scope, shownKey, null);
+      alsoKeep.apply(null);
       settle(dockedBox());
     },
     closeMenu,
+    markIfChanged,
   };
+}
+
+/**
+ * A box its opener places, as the small thread card at the click: only its size is the reviewer's, kept for this PC.
+ * A double-click on an edge forgets it.
+ * @param defaultSize { width, height }; the height is a most, so a short box stays short
+ */
+export function sizedBox(element, { key, defaultSize }) {
+  everyKey.add(key);
+  const size = () => preference(key, null) ?? defaultSize;
+
+  function fit() {
+    const { width, height } = size();
+    Object.assign(element.style, { width: `${width}px`, height: "", maxHeight: `${height}px` });
+  }
+
+  for (const edge of element.querySelectorAll(".pop-edge")) {
+    edge.addEventListener("pointerdown", (event) => {
+      const before = boxOf(element);
+      element.style.maxHeight = "none";
+      followPointer(event, element, (start, dx, dy) => resizedBox(start, edge.dataset.edge, dx, dy), () => {
+        const { width, height } = boxOf(element);
+        if (width !== before.width || height !== before.height) savePreference("pc", key, { width, height });
+        fit();
+      });
+    });
+    edge.addEventListener("dblclick", () => {
+      savePreference("pc", key, null);
+      fit();
+    });
+  }
+
+  return { size, fit };
+}
+
+function boxOf(element) {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) };
+}
+
+function applyBox(element, { left, top, width, height }) {
+  Object.assign(element.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+}
+
+function followPointer(event, element, reshape, onDone) {
+  event.preventDefault();
+  const handle = event.currentTarget;
+  const origin = { x: event.clientX, y: event.clientY, box: boxOf(element) };
+  handle.setPointerCapture(event.pointerId);
+  const move = (moved) => applyBox(element, clampToViewport(reshape(origin.box, moved.clientX - origin.x, moved.clientY - origin.y)));
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener(
+    "lostpointercapture",
+    () => {
+      handle.removeEventListener("pointermove", move);
+      onDone();
+    },
+    { once: true },
+  );
 }
 
 function clampToViewport({ left, top, width, height }) {

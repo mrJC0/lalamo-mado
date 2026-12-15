@@ -9,7 +9,8 @@ const WORD = /\S+/g;
 // Sentence punctuation around a phrase, never what belongs to a term: C#, .NET, edit-md.
 const EDGES = /^["'(\[„“‚‘]+|[.,;:!?…"')\]“”‘’/]+$/gu;
 
-export function trackSources(field) {
+/** @param changed called when the dictation or a load changed the box, which fire no input event */
+export function trackSources(field, { changed = () => {} } = {}) {
   let known = field.value;
   let sources = Array.from(known, () => KEY);
   let guesses = [];
@@ -34,6 +35,7 @@ export function trackSources(field) {
       if (asDictated && asDictated.text !== known) earlierCorrections = [...earlierCorrections, ...replacedSpoken(asDictated, known)];
       sync(MIC);
       asDictated = { text: known, sources: [...sources] };
+      changed();
     },
     /** Spoken words the reviewer has since replaced by hand: [{ heard, meant }]. */
     corrections() {
@@ -63,6 +65,7 @@ export function trackSources(field) {
       guesses = [...alternatives];
       asDictated = { text: known, sources: [...sources] };
       earlierCorrections = [];
+      changed();
     },
     /** The box's trimmed text, with the spoken ranges counted in it. */
     read() {
