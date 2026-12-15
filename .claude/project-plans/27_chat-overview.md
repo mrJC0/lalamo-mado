@@ -1,6 +1,6 @@
 ---
 feature: chat-overview
-status: draft
+status: active
 created: 2026-12-09
 ---
 # 27 Chat overview — every chat on one screen, searchable
@@ -22,21 +22,32 @@ Raw, as dictated; misheard words left in (*ships* = chips, *charts* = chats).
 - **The thread panel** ⤢ (`client/thread.js`): one chat in full.
 - **`edit-md thread`** and *Show* (`--thread aN`): the agent finds a chat for you when asked in words.
 
-## Sketch — to be worked out in review
-- **Opened by** a button at the end of the strip, a hotkey, and perhaps a long hover over the strip; Esc or a click outside closes it.
+## The overview (decided in review, 2026-12-14)
+- **Opened by** a double-click on the strip's empty background, as a double-click on a card's background in the right pane opens its chat: not on a chip or a button, and not a double-click that selects a word (round 1, a1).
+  Also by a button at the end of the strip, beside `+N ▾`, which stays (a9).
+  No hotkey by default (a7): ⚙ *Hotkeys* lists the action with no key, for whoever wants one.
+  Never by hover: an overlay over the whole screen, opened by a pointer passing on its way to a chip, would be worse than the hunt it saves.
+  Esc or a click outside closes it.
 - **The overlay** covers the page: a grid of cards, one per chat, each with its label, its passage and as many turns as fit, newest last; ⏳, ● and 📌 as on the chips.
-- **Search** at the top, focused on open: it filters the cards by any word in any turn, the passage or the label, and highlights the hits.
+- **This document's chats only** (a10): the page holds its own threads, and no other.
+- **Search** at the top, focused on open: it filters the cards by any word in any turn, the passage or the label, and highlights the hits (a2).
+- **What a card shows** (a8): with no search, the label, the passage and the last turns that fit; while searching, the turns that match, with a line of context each.
+  Hovering a card while searching rolls it out over its neighbours, showing more of what matched.
+- **Order** (a3, a4): with no search, last active first; while searching, cards whose label matches first, then by how many hits their passage and turns hold.
 - **A click on a card** closes the overlay, scrolls to its passage, and opens the chat in ⤢.
-- **Order:** as the strip, or last active; grouped by section of the document, perhaps.
-- **The agent's part:** none needed; the page has every thread already.
+- **The agent's part:** none needed; the page has every thread already (a5).
 
-## Open
-1. Hover, click or hotkey to open it, and which one by default (a ⚙ setting if two are viable)?
-2. How much of each chat a card shows: the last turns, or the turns matching the search?
-3. Does it replace `+N ▾`, or sit beside it?
-4. One overlay for this document, or every open document of the session?
+## Steps & gates
+1. **The overlay and its search.** `client/overview.js`: the double-click on the strip, the button, the hotkey action with no key, the grid, the search with its order and hits, the roll-out on hover; a click on a card closes it, scrolls to the passage and opens the chat in ⤢.
+   *Gate:* in a throwaway page with twenty chats, a word said once in one reply finds that chat in under three keystrokes after the double-click, with that card first.
+2. **The tour takes a line for it** (01, item 14): page 8's chats in the top bar.
+3. **Real use:** a review with enough chats that the strip got in the way, and the overview found the one wanted.
 
 ## Tasks
-- [ ] Work it out as a plan, reviewed in edit-md.
+- [x] Work it out as a plan (2026-12-14); reviewed in edit-md, round 1 the same day.
+- [ ] Step 1: the overlay and its search.
+- [ ] Step 2: the tour's line.
+- [ ] Real use (step 3).
 
 ## Decisions / notes
+- **Asking the agent to find a chat** (a6) is not this plan's: it works today, in the chat or a comment — "take me to the chat where we settled the export" — through `edit-md thread`, `events` and `show --thread`. Anything more wants a plan of its own.

@@ -8,6 +8,7 @@ created: 2026-12-03
 > **Draft for talking over.** Nothing here is decided.
 >
 > **Scooped 2026-12-04:** rung 1 with single stops, the repo icon and colour, and `custom.css` moved to plan 24; the rest stays here.
+> **Rung 2 (Look) dropped 2026-12-14**, in review as plan 30 the same day: selecting a passage and Send now already gives the agent "this", with its quote and lines, and asking from the chat instead cuts against the page-first premise. The master switch waits for a rung that needs it.
 
 ## The seed (2026-12-03)
 Let the agent act on the open page from behind, asked from the session's chat or from a comment in the page.
