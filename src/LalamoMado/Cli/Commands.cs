@@ -36,6 +36,11 @@ public static class Commands
           edit-md show <docId> (--line N | --quote TEXT | --heading TEXT | --mark NAME[/n] | --thread ID)
                                                         scroll the page to a place and flash it, or offer the jump
                                                         while the reviewer is busy → {shown: true | "offered"}
+          edit-md seal <docId> [--after-line N] [--flavour exact|fixed]
+                                                        the reviewer's words from the chat, on stdin, sealed as a block of their own
+                                                        after line N, else at the end; the server writes it, marked as from the chat
+          edit-md verify <path>...                      the sealed words (🔏) in each file against their hashes: one JSON line
+                                                        per block, then a count; exit 1 when any is broken; needs no server
           edit-md status                                server + open docs
           edit-md events [docId]                        every event so far, delivered or not
           edit-md debug <docId>                         only when the page says the server is gone while it is not: reopens the
@@ -78,6 +83,8 @@ public static class Commands
                 "status" => await Relay(client => client.GetAsync("/api/status")),
                 "events" => await Events(Arguments.Parse(rest)),
                 "debug" => await Debug(Arguments.Parse(rest)),
+                "verify" => Verify(Arguments.Parse(rest)),
+                "seal" => await SealFromChat(Arguments.Parse(rest)),
                 "stop" => await Stop(),
                 _ => throw new UsageException($"Unknown command '{args[0]}'. Run `edit-md help`."),
             };
@@ -374,6 +381,39 @@ public static class Commands
             launched = (await response.Content.ReadFromJsonAsync<DebugLaunched>(Wire.Json))!;
         }
         return await TabWatcher.RunAsync(launched);
+    }
+
+    static async Task<int> SealFromChat(Arguments args)
+    {
+        var docId = args.Positional.FirstOrDefault() ?? throw new UsageException("Usage: edit-md seal <docId> [--after-line N] [--flavour exact|fixed], the words on stdin");
+        var text = await Console.In.ReadToEndAsync();
+        return await Relay(client => client.PostAsync($"/api/docs/{Uri.EscapeDataString(docId)}/seal",
+            new SealRequest(Text: text, Flavour: args.Value("flavour"), AfterLine: args.Int("after-line"), ViaChat: true)));
+    }
+
+    static int Verify(Arguments args)
+    {
+        if (args.Positional.Count == 0)
+            throw new UsageException("Usage: edit-md verify <path>...");
+        var (verified, broken) = (0, 0);
+        foreach (var path in args.Positional.Select(Path.GetFullPath))
+        {
+            if (!File.Exists(path))
+            {
+                Print(new { path, error = "not found" });
+                broken++;
+                continue;
+            }
+            foreach (var seal in SealedWords.Find(File.ReadAllText(path)))
+            {
+                Print(new { path, seal.Id, seal.Flavour, seal.Lines, seal.State });
+                verified++;
+                if (!SealedWords.IsIntact(seal))
+                    broken++;
+            }
+        }
+        Print(new { verified, broken });
+        return broken > 0 ? 1 : 0;
     }
 
     static async Task<int> Stop()

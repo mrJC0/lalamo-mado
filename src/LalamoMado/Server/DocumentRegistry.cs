@@ -10,16 +10,32 @@ public sealed class DocumentRegistry(LastSeenVersions lastSeen)
 
     public AgentEventQueue AgentEvents { get; } = new();
 
+    /// <summary>After every open, a first one or not, outside the registry's lock: the watch on sealed words checks the file then.</summary>
+    public event Action<ReviewDocument>? Opened;
+
     public IEnumerable<ReviewDocument> All => byId.Values.OrderBy(d => d.DocId.Length).ThenBy(d => d.DocId);
 
     public ReviewDocument? Find(string docId) => byId.GetValueOrDefault(docId);
 
+    public ReviewDocument? FindByPath(string path)
+    {
+        var fullPath = System.IO.Path.GetFullPath(path);
+        return byId.Values.FirstOrDefault(d => string.Equals(d.Path, fullPath, PathComparison));
+    }
+
     public (ReviewDocument Document, bool Reopened) Open(string path)
+    {
+        var opened = OpenUnderGate(path);
+        Opened?.Invoke(opened.Document);
+        return opened;
+    }
+
+    (ReviewDocument Document, bool Reopened) OpenUnderGate(string path)
     {
         var fullPath = System.IO.Path.GetFullPath(path);
         lock (openGate)
         {
-            var existing = byId.Values.FirstOrDefault(d => string.Equals(d.Path, fullPath, PathComparison));
+            var existing = FindByPath(fullPath);
             if (existing is not null)
             {
                 existing.Load();

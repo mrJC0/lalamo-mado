@@ -72,6 +72,34 @@ export async function undoChange(index, hash) {
   return answer;
 }
 
+/** 🔏 (plan 29): the server writes the sealed block; a refusal says why, as ↶'s does. */
+export async function seal(request) {
+  const response = await fetch(`/api/docs/${docId}/seal`, { method: "POST", headers: jsonHeaders, body: jsonBody(request) });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error ?? `The server did not seal it (${response.status}).`);
+  return answer;
+}
+
+export async function unseal(id, hash) {
+  const response = await fetch(`/api/docs/${docId}/unseal`, { method: "POST", headers: jsonHeaders, body: jsonBody({ id, hash }) });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error ?? `The server did not delete it (${response.status}).`);
+  return answer;
+}
+
+export async function restoreSeal(id, hash) {
+  const response = await fetch(`/api/docs/${docId}/restore`, { method: "POST", headers: jsonHeaders, body: jsonBody({ id, hash }) });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.error ?? `The server did not put it back (${response.status}).`);
+  return answer;
+}
+
+export async function fetchSeals() {
+  const response = await fetch(`/api/docs/${docId}/seals`);
+  if (!response.ok) throw new Error(`No sealed words for this document (${response.status}).`);
+  return response.json();
+}
+
 /** The Markdown of a selection, by the anchor an annotation would carry; `widened` when it covers more than was selected. */
 export async function fetchSourceOf(anchor, scope) {
   const response = await fetch(`/api/docs/${docId}/source-of`, { method: "POST", headers: jsonHeaders, body: jsonBody({ anchor, scope }) });

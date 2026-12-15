@@ -16,6 +16,8 @@
       "description": "Rejected as it stands; drop it, or propose another way if one is obvious." },
     { "id": "seek", "icon": "🔍", "name": "Seek", "color": "#3b82f6",
       "description": "Find in the document what the comment describes and answer by highlighting it: a mark set named \"seek: …\", one mark per finding with a short note, listed in the left pane. Reply in one line only, saying how many were found." },
+    { "id": "seal", "icon": "🔏", "name": "Seal my words", "color": "#7c4dcc", "seal": true,
+      "description": "Your own words, sealed into the document as you said them: dictate or type them and press Seal, or seal a passage or a stamped block as it stands. The server writes the block between two markers, never the agent. Sealed words are the reviewer's: quote them and comment beside them, never edit, condense or drop what stands between the markers." },
     { "id": "open", "icon": "📂", "name": "Find & open", "hotkey": 7, "open": true,
       "description": "Have the agent find and open what this points at, where a click cannot: a vague reference, a class or a role (\"the runner\"), the files behind a problem. A comment is a hint (\"its test\", \"show it in its folder\"). Find them, then `edit-md launch <docId> --to <id> <path>[:line[:column]]…` (`--reveal` shows them in their folder), or `--none \"<why>\"`; no reply. A path written in the text is a link already: just click it." },
     { "id": "setting", "icon": "⚙️", "name": "Setting", "color": "#64748b", "hidden": true,

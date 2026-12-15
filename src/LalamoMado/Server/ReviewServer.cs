@@ -33,6 +33,8 @@ public static class ReviewServer
         builder.Services.AddSingleton<DocumentRegistry>();
         builder.Services.AddSingleton(new Preferences(Preferences.DefaultPath));
         builder.Services.AddSingleton(new LastSeenVersions(LastSeenVersions.NextTo(Preferences.DefaultPath)));
+        builder.Services.AddSingleton(new SealLedger(SealLedger.NextTo(Preferences.DefaultPath)));
+        builder.Services.AddSingleton<SealGuard>();
         builder.Services.AddSingleton(new LocalDictation(LocalDictation.NextTo(Preferences.DefaultPath)));
         builder.Services.AddSingleton(new CommentLabels(Path.Combine(clientDirectory, CommentLabels.FileName), CommentLabels.DefaultUserPath));
         builder.Services.AddSingleton(new SendButtons(Path.Combine(clientDirectory, SendButtons.FileName), SendButtons.DefaultUserPath));
@@ -43,6 +45,7 @@ public static class ReviewServer
         builder.Services.AddSingleton(services => new DelegatedRuns(services.GetRequiredService<CommentLabels>(), services.GetRequiredService<DocumentRegistry>(), serveFolder));
 
         var app = builder.Build();
+        app.Services.GetRequiredService<SealGuard>();
         var instance = Guid.NewGuid().ToString("N")[..8];
         var startedAt = DateTimeOffset.Now;
         var stopping = app.Lifetime.ApplicationStopping;
@@ -97,8 +100,10 @@ public static class ReviewServer
         {
             if (!File.Exists(request.Path))
                 return Results.NotFound(new { error = $"No such file: {request.Path}" });
+            // Asked before loading: a load announces the marks, which ends the page's waiting poll, and a tab between two polls is not counted as there.
+            var connectedBefore = registry.FindByPath(request.Path)?.BrowserConnected == true;
             var (document, reopened) = registry.Open(request.Path);
-            if (reopened && document.BrowserConnected)
+            if (reopened && (connectedBefore || document.BrowserConnected))
                 document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Reload, DateTimeOffset.Now));
             var launch = request.LaunchBrowser && !document.BrowserConnected
                 ? BrowserLauncher.Open(DocUrl(baseUrl, document), newWindow: !registry.All.Any(d => d.BrowserConnected))
@@ -228,6 +233,98 @@ public static class ReviewServer
             {
                 return Results.Conflict(new { error = $"Could not write the file: {e.Message}" });
             }
+        });
+
+        // 🔏 from the page, or edit-md seal from the chat (plan 29): the server writes the block; the agent hears of the reviewer's own seals.
+        api.MapPost("/docs/{docId}/seal", (string docId, SealRequest request, DocumentRegistry registry, SealLedger ledger) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (document.Submitted)
+                return Results.Conflict(new { error = "This review is already submitted." });
+            try
+            {
+                var notice = document.Seal(request, ledger);
+                document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Reload, DateTimeOffset.Now));
+                if (!request.ViaChat)
+                    registry.Raise(document, EventKinds.Sealed, e => e with
+                    {
+                        Sealed = notice,
+                        Hint = $"the reviewer sealed their own words as {notice.Id} (lines {notice.Lines}): quote them and comment beside them, never edit between the markers; no reply; then re-arm `wait`",
+                    });
+                return Results.Ok(notice);
+            }
+            catch (SealRefusal refusal)
+            {
+                return Results.Conflict(new { error = refusal.Message });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Results.Conflict(new { error = $"Could not write the file: {e.Message}" });
+            }
+        });
+
+        api.MapPost("/docs/{docId}/unseal", (string docId, UnsealRequest request, DocumentRegistry registry, SealLedger ledger) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (document.Submitted)
+                return Results.Conflict(new { error = "This review is already submitted." });
+            try
+            {
+                var notice = document.Unseal(request, ledger);
+                document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Reload, DateTimeOffset.Now));
+                registry.Raise(document, EventKinds.Sealed, e => e with
+                {
+                    Sealed = notice,
+                    Hint = $"the reviewer deleted their sealed words {notice.Id}, which stood at line {notice.Lines}: leave them out; no reply; then re-arm `wait`",
+                });
+                return Results.Ok(notice);
+            }
+            catch (SealRefusal refusal)
+            {
+                return Results.Conflict(new { error = refusal.Message });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Results.Conflict(new { error = $"Could not write the file: {e.Message}" });
+            }
+        });
+
+        api.MapPost("/docs/{docId}/restore", (string docId, RestoreRequest request, DocumentRegistry registry, SealLedger ledger) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (document.Submitted)
+                return Results.Conflict(new { error = "This review is already submitted." });
+            try
+            {
+                var notice = document.Restore(request, ledger);
+                document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Reload, DateTimeOffset.Now));
+                registry.Raise(document, EventKinds.Sealed, e => e with
+                {
+                    Sealed = notice,
+                    Hint = $"the reviewer put their sealed words {notice.Id} back as sealed (lines {notice.Lines}): leave them as they are; no reply; then re-arm `wait`",
+                });
+                return Results.Ok(notice);
+            }
+            catch (SealRefusal refusal)
+            {
+                return Results.Conflict(new { error = refusal.Message });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Results.Conflict(new { error = $"Could not write the file: {e.Message}" });
+            }
+        });
+
+        api.MapGet("/docs/{docId}/seals", (string docId, DocumentRegistry registry, SealLedger ledger) =>
+        {
+            if (registry.Find(docId) is not { } document)
+                return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            var history = ledger.All(document.Path);
+            return Results.Ok(SealedWords.Find(document.Source).Select(seal => new SealView(seal.Id, seal.State, seal.Flavour,
+                seal.State == SealedBlocks.Unclosed ? null : SealedWords.WordsOf(document.Source, seal.Id), history.GetValueOrDefault(seal.Id) ?? [])));
         });
 
         api.MapGet("/docs/{docId}/threads/{id}", (string docId, string id, DocumentRegistry registry) =>
@@ -639,12 +736,19 @@ public static class ReviewServer
                 });
                 break;
             case EventKinds.Fix when located.Length == 1 && !string.IsNullOrWhiteSpace(browserEvent.FixId):
+                var sealing = SealFlavours.All.Contains(browserEvent.Sealing) ? browserEvent.Sealing : null;
                 raised = registry.Raise(document, EventKinds.Fix, e => e with
                 {
                     FixId = browserEvent.FixId,
                     Annotations = located,
                     Glossary = GlossaryFor(glossary, document, located, always: true),
-                    Hint = $"correct misheard words against the document, then `push {docId} --fix {browserEvent.FixId}` (corrected text on stdin), then re-arm `wait`",
+                    Sealing = sealing,
+                    Hint = (sealing switch
+                    {
+                        SealFlavours.Exact => "the reviewer is sealing these words Word for word: correct only misheard words in the spoken parts against the document, nothing else; typed words stay exactly as typed",
+                        SealFlavours.Fixed => "the reviewer is sealing these words In my words: correct misheard words, and mend only what dictation broke in the spoken parts — punctuation and capitals, a stray Czech word in an English document, a sentence it garbled — never condense, reorder or improve; typed words stay exactly as typed",
+                        _ => "correct misheard words against the document",
+                    }) + $", then `push {docId} --fix {browserEvent.FixId}` (corrected text on stdin), then re-arm `wait`",
                 });
                 break;
             case EventKinds.Find when located.Length == 1:

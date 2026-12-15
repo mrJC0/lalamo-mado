@@ -171,6 +171,21 @@ public sealed class RunPlanTests : IDisposable
         Assert.Equal(2, changed.Length);
     }
 
+    [Fact]
+    public void Edits_that_change_the_reviewers_sealed_words_are_refused_before_anything_is_written()
+    {
+        var plan = SealedWords.SealNew("# Plan\n\nIntro.\n", null, "Keep it short.", SealFlavours.Exact, SealedWords.Provenance("typed", new DateOnly(2026, 12, 14))).Source;
+        File.WriteAllText(Path.Combine(folder, "plan.md"), plan);
+        File.WriteAllText(Path.Combine(folder, "other.md"), "other");
+
+        var (changed, refused) = FileEdits.Apply(folder, [new("other.md", "other", "OTHER"), new("plan.md", "Keep it short.", "Keep it long.")]);
+
+        Assert.Empty(changed);
+        Assert.Contains("sealed words s1 in plan.md", refused);
+        Assert.Equal("other", File.ReadAllText(Path.Combine(folder, "other.md")));
+        Assert.Null(FileEdits.Apply(folder, [new("plan.md", "Intro.", "Intro, longer.")]).Refused);
+    }
+
     [Theory]
     [InlineData("../outside.md", "outside the git root")]
     [InlineData("missing.md", "not in missing.md")]

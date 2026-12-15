@@ -14,6 +14,7 @@ public static class MarkdownRendering
         .UseYamlFrontMatter()
         .UsePreciseSourceLocation()
         .DisableHtml()
+        .Use<SealedBlocksExtension>()
         .Build();
 
     static readonly string[] UnsafeSchemes = ["javascript:", "vbscript:", "data:", "file:"];

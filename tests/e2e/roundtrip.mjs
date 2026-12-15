@@ -1993,7 +1993,7 @@ try {
   assert.ok(await paletteOpen(), "Ctrl+Shift tapped opens the palette");
   assert.deepEqual(
     await page.eval(`[...document.querySelectorAll("#label-palette .tile")].map((tile) => [tile.dataset.label, tile.querySelector(".tile-name").textContent, tile.querySelector(".tile-digit")?.textContent ?? "", tile.classList.contains("greyed")])`),
-    [["comment", "Comment", "", false], ["question", "Question", "4", false], ["change", "Change", "", false], ["remove", "Remove", "", false], ["insert", "Insert here", "", true], ["good", "Looks good", "5", false], ["reject", "Not this", "6", false], ["seek", "Seek", "", false], ["open", "Find & open", "7", false]],
+    [["comment", "Comment", "", false], ["question", "Question", "4", false], ["change", "Change", "", false], ["remove", "Remove", "", false], ["insert", "Insert here", "", true], ["good", "Looks good", "5", false], ["reject", "Not this", "6", false], ["seek", "Seek", "", false], ["seal", "Seal my words", "", false], ["open", "Find & open", "7", false]],
     "every label as a tile, with its digit; a point label is greyed",
   );
   await page.eval(`document.querySelector('#label-palette [data-label="reject"]').dispatchEvent(new PointerEvent("pointerenter"))`);

@@ -209,6 +209,7 @@ public static class FileEdits
     {
         var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var contents = new Dictionary<string, string>();
+        var originals = new Dictionary<string, string>();
         foreach (var edit in edits)
         {
             if (string.IsNullOrWhiteSpace(edit.File))
@@ -217,7 +218,7 @@ public static class FileEdits
             if (!path.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
                 return ([], $"{edit.File} is outside the git root");
             if (!contents.TryGetValue(path, out var content))
-                content = File.Exists(path) ? File.ReadAllText(path) : "";
+                content = originals[path] = File.Exists(path) ? File.ReadAllText(path) : "";
             var old = edit.Old ?? "";
             if (old.Length == 0)
             {
@@ -233,6 +234,10 @@ public static class FileEdits
                 return ([], $"the old text is in {edit.File} more than once");
             contents[path] = string.Concat(content.AsSpan(0, at), edit.New ?? "", content.AsSpan(at + old.Length));
         }
+        // The reviewer's sealed words (plan 29) are refused before anything is written; moving a block with its words untouched passes.
+        foreach (var (path, content) in contents)
+            if (originals.GetValueOrDefault(path) is { Length: > 0 } original && SealedWords.ChangesBetween(original, content) is [var touched, ..])
+                return ([], $"it would change the reviewer's sealed words {touched.Id} in {Path.GetRelativePath(root, path)}");
         foreach (var (path, content) in contents)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

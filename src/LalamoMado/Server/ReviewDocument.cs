@@ -207,11 +207,114 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
 
     public void ForgetShow(long id) => awaitedShows.TryRemove(id, out _);
 
+    /// <summary>Held while the server writes the file and loads what it wrote, so the watch on sealed words never takes the server's own write for someone else's.</summary>
+    public Lock WriteGate { get; } = new();
+
+    /// <summary>🔏: the server writes the sealed block, so no AI stands between the reviewer's words and the file (plan 29).</summary>
+    public SealedNotice Seal(SealRequest request, SealLedger ledger)
+    {
+        lock (WriteGate)
+            return SealUnderGate(request, ledger);
+    }
+
+    SealedNotice SealUnderGate(SealRequest request, SealLedger ledger)
+    {
+        if (request.ViaChat)
+            Load(againstSameBase: true);
+        else if (request.Hash != Hash || FileChangedOnDisk())
+            throw new SealRefusal("The file changed since the page showed it — ↻ first.");
+        // A block sealed by hand with its hash, before the ledger existed: a stamp records it as it stands, and the file is left alone.
+        if (request is { Id: null, ViaChat: false, BlockStart: { } blockStart } && string.IsNullOrWhiteSpace(request.Text)
+            && SealedWords.SealedAt(source, blockStart, request.BlockEnd ?? blockStart) is ({ State: SealedBlocks.Ok } handSealed, var handWords)
+            && !ledger.All(Path).ContainsKey(handSealed.Id))
+        {
+            var handFlavour = handSealed.Flavour ?? SealFlavours.Exact;
+            ledger.Record(Path, handSealed.Id, new SealVersion(handWords, SealedBlocks.HashOf(handWords), handFlavour, SealWays.Standing, DateTimeOffset.Now));
+            return new(handSealed.Id, handSealed.Lines, handFlavour, SealWays.Standing);
+        }
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var flavour = SealFlavours.All.Contains(request.Flavour) ? request.Flavour! : SealFlavours.Exact;
+        var (write, way) = request switch
+        {
+            { Id: { } id, ViaChat: false } => (SealedWords.Reseal(source, id, request.Text ?? "", request.Flavour, SealedWords.Provenance("rephrased", today)), SealWays.Rephrased),
+            { Id: not null } => throw new SealRefusal("Only the reviewer says sealed words anew, with ✏️ in the page."),
+            { Text: { } text } when !string.IsNullOrWhiteSpace(text) => (SealedWords.SealNew(source, request.After ?? AfterLineOffset(request.AfterLine), text, flavour,
+                SealedWords.Provenance(request.ViaChat ? "sealed from the chat" : request.SpokenRanges is { Length: > 0 } ? "dictated" : "typed", today), ledger.All(Path).Keys), request.ViaChat ? SealWays.Chat : SealWays.Comment),
+            { ViaChat: true } => throw new SealRefusal("Give the words to seal on stdin."),
+            { BlockStart: { } start } => (SealedWords.SealStanding(source, start, request.BlockEnd ?? start, SealedWords.Provenance("sealed", today), ledger.All(Path).Keys), SealWays.Standing),
+            _ => throw new SealRefusal("Name the words or the block to seal."),
+        };
+        File.WriteAllText(Path, write.Source, new UTF8Encoding(StartsWithByteOrderMark(Path)));
+        Load(againstSameBase: true);
+        ledger.Record(Path, write.Id, new SealVersion(write.Words, write.Hash, write.Flavour, way, DateTimeOffset.Now, request.AsSaid, request.SpokenRanges, request.LocalTranscript));
+        var (first, last) = (SourceMap.LineOf(write.Start), SourceMap.LineOf(Math.Max(write.Start, write.End - 1)));
+        return new(write.Id, first == last ? $"{first}" : $"{first}-{last}", write.Flavour, way);
+    }
+
+    /// <summary>🗑: the reviewer's own sealed words taken out of the file by the server; the ledger keeps their last version.</summary>
+    public SealedNotice Unseal(UnsealRequest request, SealLedger ledger)
+    {
+        lock (WriteGate)
+            return UnsealUnderGate(request, ledger);
+    }
+
+    /// <summary>↶ on a block changed since it was sealed: its words put back from the ledger, with no AI in the path.</summary>
+    public SealedNotice Restore(RestoreRequest request, SealLedger ledger)
+    {
+        lock (WriteGate)
+        {
+            if (request.Hash != Hash || FileChangedOnDisk())
+                throw new SealRefusal("The file changed since the page showed it — ↻ first.");
+            if (ledger.All(Path).GetValueOrDefault(request.Id) is not [.., { Way: not SealWays.Deleted } last])
+                throw new SealRefusal($"No sealed version of {request.Id} is kept on this PC, so there is nothing to put back.");
+            var write = RestoreFromDisk(request.Id, last.Words, last.Flavour);
+            var (first, end) = (SourceMap.LineOf(write.Start), SourceMap.LineOf(Math.Max(write.Start, write.End - 1)));
+            return new(write.Id, first == end ? $"{first}" : $"{first}-{end}", write.Flavour, SealWays.Restored);
+        }
+    }
+
+    /// <summary>The block's words put back in the file as it is on disk; the caller holds <see cref="WriteGate"/>.</summary>
+    public SealWrite RestoreFromDisk(string id, string words, string flavour)
+    {
+        var write = SealedWords.Restore(File.ReadAllText(Path), id, words, flavour);
+        File.WriteAllText(Path, write.Source, new UTF8Encoding(StartsWithByteOrderMark(Path)));
+        Load(againstSameBase: true);
+        return write;
+    }
+
+    SealedNotice UnsealUnderGate(UnsealRequest request, SealLedger ledger)
+    {
+        if (request.Hash != Hash || FileChangedOnDisk())
+            throw new SealRefusal("The file changed since the page showed it — ↻ first.");
+        var write = SealedWords.Unseal(source, request.Id);
+        var line = SourceMap.LineOf(write.Start);
+        File.WriteAllText(Path, write.Source, new UTF8Encoding(StartsWithByteOrderMark(Path)));
+        Load(againstSameBase: true);
+        ledger.Record(Path, write.Id, new SealVersion(write.Words, write.Hash, write.Flavour, SealWays.Deleted, DateTimeOffset.Now));
+        return new(write.Id, $"{line}", write.Flavour, SealWays.Deleted);
+    }
+
+    int? AfterLineOffset(int? line)
+    {
+        if (line is not { } number)
+            return null;
+        var lineCount = SourceMap.LineOf(source.Length);
+        if (number < 1 || number > lineCount)
+            throw new SealRefusal($"{System.IO.Path.GetFileName(Path)} has lines 1–{lineCount}.");
+        return SourceMap.SpanOfLines($"{number}").End;
+    }
+
     readonly Lock undoneGate = new();
     readonly List<UndoneChange> undone = [];
 
     /// <summary>The reviewer's ↶: one change put back as it was, with no AI in the path; the agent hears of it with its next event.</summary>
     public UndoneChange UndoChange(int index, string shownHash)
+    {
+        lock (WriteGate)
+            return UndoChangeUnderGate(index, shownHash);
+    }
+
+    UndoneChange UndoChangeUnderGate(int index, string shownHash)
     {
         if (shownHash != Hash || FileChangedOnDisk())
             throw new UndoRefusal("The file changed since the page showed it — ↻ first.");

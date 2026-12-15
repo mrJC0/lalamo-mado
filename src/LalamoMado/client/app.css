@@ -16,6 +16,7 @@
   --reply-bg: #eef3fd;
   --ok: #30a46c;
   --bad: #e5484d;
+  --sealed: #7c4dcc;
   --side-width: 380px;
   --bar-height: 44px;
 }
@@ -32,6 +33,7 @@
     --anno: rgb(255 214 10 / 0.25);
     --anno-active: rgb(255 170 0 / 0.5);
     --reply-bg: #1f2a40;
+    --sealed: #a98cf2;
   }
 }
 
@@ -47,6 +49,7 @@
   --anno: rgb(255 214 10 / 0.25);
   --anno-active: rgb(255 170 0 / 0.5);
   --reply-bg: #1f2a40;
+  --sealed: #a98cf2;
 }
 
 * { box-sizing: border-box; }
@@ -602,6 +605,32 @@ body.alt-down #popover .labels button.open-chip { background-color: transparent;
 .markdown pre.mermaid { background: none; text-align: center; padding: 8px 0; }
 .markdown pre.mermaid:not([data-processed]) { color: var(--muted); text-align: left; }
 .markdown blockquote { margin: 1em 0; padding: 0.2em 1em; border-left: 4px solid var(--border); color: var(--muted); }
+/* The reviewer's sealed words (plan 29): their own voice, set apart from the agent's prose. */
+.markdown .sealed { margin: 1.2em 0; padding: 0.3em 0 0.3em 1em; border-left: 6px solid var(--sealed); }
+.markdown .sealed > blockquote { margin: 0; padding: 0; border-left: none; color: var(--text); font-size: 1.06em; }
+.markdown .sealed[data-state="unhashed"] { border-left-style: dashed; }
+.markdown .sealed[data-state="broken"] { border-left-color: var(--bad); }
+.sealed-caption { margin-bottom: 0.3em; font-size: 12px; font-weight: 600; color: var(--sealed); cursor: help; user-select: none; }
+.sealed-caption::before { content: attr(data-caption); }
+.sealed[data-state="broken"] > .sealed-caption, .sealed-caption.unclosed { color: var(--bad); }
+.sealed-edit { margin-left: 8px; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; font-size: 12px; line-height: 1.4; cursor: pointer; opacity: 0.55; }
+.sealed-edit::before { content: "✏️"; }
+.sealed-edit:hover, .sealed-edit:focus-visible { border-color: var(--sealed); opacity: 1; }
+.sealed-delete { margin-left: 2px; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; font-size: 12px; line-height: 1.4; cursor: pointer; opacity: 0.55; }
+.sealed-delete::before { content: "🗑"; }
+.sealed-delete:hover, .sealed-delete:focus-visible { border-color: var(--bad); opacity: 1; }
+.sealed-restore { margin-left: 2px; padding: 0 6px; border: 1px solid var(--bad); border-radius: 4px; background: transparent; color: var(--bad); font-size: 12px; line-height: 1.4; cursor: pointer; }
+.sealed-restore::before { content: "↶ put back"; }
+.markdown .sealed[data-original]::after { content: "Sealed as: " attr(data-original); display: block; margin-top: 0.4em; padding: 0.3em 0.6em; border-radius: 4px; background: color-mix(in srgb, var(--sealed) 10%, transparent); color: var(--muted); font-size: 0.92em; white-space: pre-wrap; user-select: none; }
+#popover .seal-row { display: flex; align-items: center; gap: 6px; }
+#popover .seal-row[hidden], #popover.sealing .send-slot, #popover.sealing .actions [data-act="send"], #popover.sealing .actions button[type="submit"] { display: none; }
+#popover .seal-flavours { display: inline-flex; }
+#popover .seal-flavours button { border-radius: 0; }
+#popover .seal-flavours button:first-child { border-radius: 6px 0 0 6px; }
+#popover .seal-flavours button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+#popover .seal-flavours button[aria-pressed="true"] { background: var(--sealed); border-color: var(--sealed); color: #fff; }
+#popover .fix-text del { color: var(--bad); }
+#popover .fix-text ins { color: var(--ok); text-decoration: none; background: color-mix(in srgb, var(--ok) 15%, transparent); }
 .markdown table { border-collapse: collapse; margin: 1em 0; }
 .markdown th, .markdown td { border: 1px solid var(--border); padding: 4px 10px; }
 .markdown img { max-width: 100%; }

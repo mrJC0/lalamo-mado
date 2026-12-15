@@ -105,6 +105,15 @@
       <p class="fix-text"></p>
       <div class="fix-actions"><button type="button" data-act="fix-use">Use</button><button type="button" data-act="fix-dismiss">Dismiss</button></div>
     </div>
+    <div class="seal-row" hidden>
+      <span class="seal-flavours" role="group" aria-label="How faithful the sealed words are">
+        <button type="button" data-flavour="exact" aria-pressed="true" title="Word for word: only misheard words are fixed, each with your OK; everything else stays as you said it">Word for word</button>
+        <button type="button" data-flavour="fixed" aria-pressed="false" title="In my words: misheard words are fixed, and what dictation broke is mended — punctuation and capitals, a stray Czech word, a sentence it garbled — each fix with your OK; typed words stay as typed">In my words</button>
+      </span>
+      <span class="spacer"></span>
+      <button type="button" data-act="seal-as-said" title="Seal the words exactly as they stand in the box, with no fix">Seal as said</button>
+      <button type="button" class="primary" data-act="seal" title="Seal these words into the document after this passage. Dictated words first get the agent's fixes, shown struck and inserted for your OK; with no words, the passage is sealed as it stands">🔏 Seal</button>
+    </div>
     <div class="remember" hidden></div>
     <div class="send-slot"></div>
     <div class="actions">

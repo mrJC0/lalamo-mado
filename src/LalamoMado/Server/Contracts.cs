@@ -24,6 +24,8 @@ public static class EventKinds
     public const string Fix = "fix";
     public const string Opened = "opened";
     public const string Find = "find";
+    public const string Sealed = "sealed";
+    public const string SealChanged = "seal-changed";
 }
 
 /// <summary>The reviewer's terminal choice on Submit, and what it asks of the agent.</summary>
@@ -60,6 +62,8 @@ public static class InboxKinds
     public const string Setting = "setting";
     public const string Launched = "launched";
     public const string Show = "show";
+    /// <summary>A line the page shows the reviewer as it comes, such as a sealed block changed on disk.</summary>
+    public const string Notice = "notice";
 }
 
 public static class ShowOutcomes
@@ -120,7 +124,8 @@ public sealed record AgentTicks(bool Repo = false, bool Brief = false, string? M
 
 /// <param name="FixId">For a <c>fix</c>: the open comment the agent's corrected text goes back to.</param>
 /// <param name="Agent">Set when New agent is ticked or a send button was clicked.</param>
-public sealed record BrowserEvent(string Kind, string? Mode, string? Decision, ClientAnnotation[]? Annotations, string? FixId = null, AgentTicks? Agent = null);
+/// <param name="Sealing">For a <c>fix</c> on words about to be sealed: the flavour, <c>exact</c> or <c>fixed</c>, which says what may be fixed.</param>
+public sealed record BrowserEvent(string Kind, string? Mode, string? Decision, ClientAnnotation[]? Annotations, string? FixId = null, AgentTicks? Agent = null, string? Sealing = null);
 
 public sealed record AgentAnnotation(
     string Id,
@@ -166,7 +171,10 @@ public sealed record AgentEvent(
     EffectiveGlossary? Glossary = null,
     OpenedTarget? Opened = null,
     bool? ExplainChanges = null,
-    UndoneChange[]? Undone = null);
+    UndoneChange[]? Undone = null,
+    SealedNotice? Sealed = null,
+    string? Sealing = null,
+    SealChange[]? SealChanges = null);
 
 /// <summary>What the reviewer opened from the page, told to the agent afterwards so it can follow the work.</summary>
 /// <param name="Way">One of <see cref="OpenWays"/>.</param>
@@ -273,3 +281,41 @@ public sealed record EventAccepted(long Seq, LocatedAnnotation[] Located, bool A
 public sealed record BriefRequest(string AnnotationId, string Brief);
 
 public sealed record SkillsRanRequest(string[] Names);
+
+/// <summary>
+/// 🔏 from the page, or <c>edit-md seal</c> from the chat (plan 29). One of three: new <paramref name="Text"/> placed after <paramref name="After"/>;
+/// no text and a block range, sealed as it stands; an <paramref name="Id"/> and text, said anew.
+/// </summary>
+/// <param name="Hash">The version the page shows; any other is refused, as for ↶.</param>
+/// <param name="After">A source offset in the block the words follow; <paramref name="AfterLine"/> names a line instead; neither puts them at the end.</param>
+/// <param name="AsSaid">The take as the microphone heard it, when a fix changed it before sealing.</param>
+/// <param name="ViaChat">Words the agent copied from the chat: new words only, never a block said anew.</param>
+public sealed record SealRequest(string? Text = null, string? Flavour = null, string? Hash = null, int? After = null, int? AfterLine = null,
+    int? BlockStart = null, int? BlockEnd = null, string? Id = null, int[][]? SpokenRanges = null, string? AsSaid = null, string? LocalTranscript = null, bool ViaChat = false);
+
+/// <param name="Way">One of <see cref="SealWays"/>.</param>
+public sealed record SealedNotice(string Id, string Lines, string Flavour, string Way);
+
+/// <param name="Hash">The version the page shows; any other is refused, as for ↶.</param>
+public sealed record UnsealRequest(string Id, string Hash);
+
+/// <summary>↶ on a sealed block changed since it was sealed: its words put back from the ledger.</summary>
+/// <param name="Hash">The version the page shows; any other is refused.</param>
+public sealed record RestoreRequest(string Id, string Hash);
+
+public static class SealChangeKinds
+{
+    public const string Changed = "changed";
+    public const string Missing = "missing";
+}
+
+/// <param name="Change">One of <see cref="SealChangeKinds"/>.</param>
+/// <param name="Lines">Where the block stands now; null when it went missing.</param>
+/// <param name="Before">The words as sealed; null for a block the server never saw intact.</param>
+/// <param name="After">The words now; null when the block went missing or lost its closing marker.</param>
+/// <param name="Restored">⚙ <c>seal.onBroken</c> put the words back at once.</param>
+public sealed record SealChange(string Id, string? Lines, string Change, string? Before, string? After, bool? Restored = null);
+
+/// <summary>A sealed block in the file as the page shows it: its words now, for ✏️, and every version the ledger kept, for the hover.</summary>
+/// <param name="Words">null while the block has no closing marker.</param>
+public sealed record SealView(string Id, string State, string? Flavour, string? Words, SealVersion[] Versions);

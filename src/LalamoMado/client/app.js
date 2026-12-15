@@ -22,6 +22,7 @@ import { bindChats, chatActivity, closeChatsMenu, isPinned, noteClosed, noteOpen
 import { prepareLinks, linkPaths, unlinkPaths } from "./links.js";
 import { bindShow, showTarget } from "./show.js";
 import { setLabels, allLabels, labelFor, labelIdsOf, highlightOf, highlightNames, renderChips, markChips, insertTag } from "./labels.js";
+import { decorateSeals, defaultFlavour, wordDiffNodes } from "./seal.js";
 
 const $ = (selector) => document.querySelector(selector);
 const ui = {
@@ -42,6 +43,7 @@ const ui = {
   fix: $("#popover .fix"),
   fixSuggestion: $("#popover .fix-suggestion"),
   fixText: $("#popover .fix-text"),
+  sealRow: $("#popover .seal-row"),
   submit: $("#submit"),
   applySilent: $("#apply-silent"),
   sendDrafts: $("#send-drafts"),
@@ -59,7 +61,7 @@ const ui = {
   popupSend: $('#popover [data-act="send"]'),
   runsWarning: $("#runs-warning"),
 };
-const popupBox = { textarea: ui.popText, mic: ui.mic, language: ui.micLanguage, skillsButton: $("#popover .skills-toggle"), isOpen: () => !ui.popover.hidden, sources: trackSources(ui.popText) };
+const popupBox = { textarea: ui.popText, mic: ui.mic, language: ui.micLanguage, skillsButton: $("#popover .skills-toggle"), isOpen: () => !ui.popover.hidden, sources: trackSources(ui.popText, { changed: matchFlavourToDictation }) };
 const remembering = bindRemembering({ field: ui.popText, sources: popupBox.sources, list: $("#popover .remember"), onRemembered: (message) => toast(message), onProblem: (message) => toast(message, true) });
 
 const state = {
@@ -164,6 +166,7 @@ Click: show it in its folder`;
   // Diagrams and painted code arrive later and change the text nodes; re-anchoring is just another harmless re-render.
   renderDiagrams(ui.doc).then(() => ui.doc.querySelector("pre.mermaid") && reindex());
   paintCode(ui.doc).then((painted) => painted && reindex());
+  decorateSeals(ui.doc, { onSayAnew: sayAnew, onDelete: deleteSeal, onRestore: restoreSeal });
 }
 
 // The repo's emoji leads the tab title, so windows from several repos tell apart before any text is read.
@@ -695,6 +698,7 @@ function selectLabels(ids) {
   if (!state.draft) return;
   state.draft.labels = ids.length ? ids : defaultLabels(state.draft.scope);
   markChips(ui.popLabels, state.draft.labels);
+  syncSealing();
 }
 
 function closePopover() {
@@ -703,6 +707,7 @@ function closePopover() {
   remembering.clear();
   state.draft = null;
   ui.popover.hidden = true;
+  syncSealing();
   syncStamping();
   paint();
   showCopyTarget();
@@ -711,6 +716,7 @@ function closePopover() {
 async function commitDraft({ sendNow, button: sendButton = null, model = null, effort = null }) {
   const draft = state.draft;
   if (!draft) return;
+  if (sealing()) return sealDraft({ asSaid: false });
   const { text, spokenRanges, alternatives } = popupBox.sources.read();
   let anchor = draft.anchor;
   if (anchor && draft.labels.some((id) => labelFor(id).point) && anchor.quote !== "") {
@@ -879,6 +885,7 @@ async function onInbox(messages, isReplay) {
     else if (message.kind === "setting") settingsChanged = true;
     else if (message.kind === "fix" && !isReplay) offerFix(message);
     else if (message.kind === "launched" && !isReplay) noteLaunched(message.launched);
+    else if (message.kind === "notice" && !isReplay) toast(message.text, true);
     else if (message.kind === "show" && !isReplay) shows.push(message.show);
     else if (message.kind === "marks" || message.kind === "unmark") {
       applyMarkMessage(message);
@@ -1019,6 +1026,7 @@ function pickBlock(spot) {
 function stampBlock(block, label) {
   const span = blockSpan(block);
   if (label.open) return askToOpen({ label: label.id, labels: [label.id], text: "", scope: "block", anchor: blockAnchor(block, span) });
+  if (label.seal) return sealAsItStands(sourceOf(block));
   const stamped = state.annotations.find((annotation) => {
     const at = state.located.get(annotation.id);
     return annotation.scope === "block" && !annotation.text && annotation.status === "draft" && at?.start === span.start && at?.end === span.end;
@@ -1105,14 +1113,112 @@ async function askForFix() {
   // Local's words where they differ from the text reach the agent as `maybe`, like Chrome's own other guesses.
   const guesses = localTranscript ? [...alternatives, { phrase: text, others: [localTranscript] }] : alternatives;
   const request = { id: fixId, label: labels[0], labels, text, scope: draft.scope, anchor, ...spokenOnWire({ spokenRanges, alternatives: guesses }), localTranscript: localTranscript ?? undefined };
+  draft.localTranscript = localTranscript ?? undefined;
   try {
-    const accepted = await api.postEvent({ kind: "fix", fixId, annotations: [request] });
+    const accepted = await api.postEvent({ kind: "fix", fixId, annotations: [request], sealing: sealing() ? draft.flavour : undefined });
     ui.fixText.textContent = accepted.agentListening ? "Asking the agent…" : "The agent is busy; its suggestion comes when it is free.";
   } catch (error) {
     ui.fixSuggestion.hidden = true;
     toast(error.message, true);
   }
 }
+
+// 🔏 Sealed words (plan 29): the server writes them into the file; nothing here goes through the agent but a proposal of fixes, okayed first.
+const sealing = () => !!state.draft?.labels.some((id) => labelFor(id).seal);
+const sealLabel = () => allLabels().find((label) => label.seal);
+
+function syncSealing() {
+  const on = sealing();
+  ui.popover.classList.toggle("sealing", on);
+  ui.sealRow.hidden = !on;
+  if (!on) return;
+  for (const choice of ui.sealRow.querySelectorAll("[data-flavour]")) choice.setAttribute("aria-pressed", String(choice.dataset.flavour === state.draft.flavour));
+  ui.sealRow.querySelector('[data-act="seal"]').textContent = ui.popText.value.trim() ? "🔏 Seal" : "🔏 Seal as it stands";
+}
+
+/** Until the reviewer picks a flavour, it follows the words: Word for word while typed, In my words once dictated. */
+function matchFlavourToDictation() {
+  const draft = state.draft;
+  if (draft && !draft.flavourChosen && !draft.resealId) draft.flavour = defaultFlavour(popupBox.sources.read().spokenRanges);
+  syncSealing();
+}
+
+/** Dictated words get the agent's fixes first, shown to be okayed; typed ones, Seal as said, and a passage with no words go straight to the server. */
+async function sealDraft({ asSaid }) {
+  const draft = state.draft;
+  if (!draft) return;
+  const said = popupBox.sources.read();
+  const proposal = asSaid ? null : draft.proposal;
+  if (!asSaid && !proposal && said.text && said.spokenRanges.length) {
+    if (ui.fixSuggestion.hidden) return askForFix();
+    return toast("The agent's fixes are on their way; or Seal as said.");
+  }
+  const words = proposal ?? said.text;
+  const block = draft.range ? (draft.scope === "block" ? sourceOfBlockRange(draft.range) : sourceBlock(draft.range)) : {};
+  if (!words && !draft.resealId) {
+    if (block.srcStart == null) return toast("Select a passage or pick a block to seal it as it stands, or say the words to seal.", true);
+    closePopover();
+    return sealAsItStands(block);
+  }
+  const take = draft.asSaid ?? (proposal ? said : null);
+  const heard = take ?? said;
+  const request = draft.resealId ? { id: draft.resealId, text: words, flavour: draft.flavour } : { text: words, flavour: draft.flavour, after: block.srcEnd };
+  try {
+    const notice = await api.seal({
+      ...request,
+      hash: state.view.hash,
+      spokenRanges: heard.spokenRanges.length ? heard.spokenRanges : undefined,
+      asSaid: take && take.text !== words ? take.text : undefined,
+      localTranscript: draft.localTranscript,
+    });
+    closePopover();
+    toast(`🔏 ${draft.resealId ? "Sealed again" : "Sealed"} as ${notice.id}, lines ${notice.lines}.`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function sealAsItStands({ srcStart, srcEnd }) {
+  try {
+    const notice = await api.seal({ hash: state.view.hash, blockStart: srcStart, blockEnd: srcEnd });
+    toast(`🔏 Sealed as it stands: ${notice.id}, lines ${notice.lines}.`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+/** ✏️: the sealed words open for editing as the reviewer's own; Seal puts them back sealed under the same id. */
+function sayAnew(block, seal) {
+  const label = sealLabel();
+  if (!label) return toast("No 🔏 label in this review's labels, so nothing can seal.", true);
+  if (seal.words == null) return toast(`${seal.id} has no closing marker: add <!-- /sealed ${seal.id} --> in the file first.`, true);
+  const quote = block.querySelector(":scope > blockquote") ?? block;
+  const span = blockSpan(quote);
+  openPopover({ scope: "block", anchor: blockAnchor(quote, span), range: state.index.range(span.start, span.end), ...span, labels: [label.id], text: seal.words, resealId: seal.id, flavour: seal.flavour ?? "exact", flavourChosen: true });
+}
+
+/** 🗑: only the reviewer deletes sealed words, and only after saying so twice. */
+async function deleteSeal(seal) {
+  if (!confirm(`Delete your sealed words ${seal.id}?\n\n“${seal.words ?? ""}”\n\nThe server takes them out of the file; the ledger keeps them.`)) return;
+  try {
+    const notice = await api.unseal(seal.id, state.view.hash);
+    toast(`🗑 ${notice.id} deleted; it stood at line ${notice.lines}.`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+/** ↶ on a block changed since it was sealed: the server puts the words back from the ledger. */
+async function restoreSeal(seal) {
+  try {
+    const notice = await api.restoreSeal(seal.id, state.view.hash);
+    toast(`↶ ${notice.id} put back as you sealed it.`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+ui.popText.addEventListener("input", syncSealing);
 
 // 📂 Find & open (plan 15): the agent finds what the passage points at and the server opens it; the comment is a hint, and nothing is kept.
 function findAndOpen(label) {
@@ -1162,7 +1268,13 @@ function offerFix(message) {
   if (state.draft?.fixId !== message.fixId) return;
   ui.fixSuggestion.classList.remove("waiting");
   ui.fixSuggestion.hidden = false;
-  ui.fixText.textContent = message.text;
+  if (!sealing()) {
+    ui.fixText.textContent = message.text;
+    return;
+  }
+  // Words about to be sealed: each fix shown struck and inserted, as the change cards show words, so it is okayed one by one.
+  state.draft.proposal = message.text;
+  ui.fixText.replaceChildren(...wordDiffNodes(popupBox.sources.read().text, message.text));
 }
 
 ui.fix.addEventListener("click", askForFix);
@@ -1172,13 +1284,27 @@ ui.popover.addEventListener("click", (event) => {
   const act = actor?.dataset.act;
   if (act === "fix-use") {
     // The agent checked it and the reviewer accepted it: nothing misheard is left, and what it corrected may be worth remembering.
-    const corrected = popupBox.sources.replacedBy(ui.fixText.textContent);
-    popupBox.sources.load({ text: ui.fixText.textContent });
+    const suggested = state.draft.proposal ?? ui.fixText.textContent;
+    const corrected = popupBox.sources.replacedBy(suggested);
+    if (sealing()) state.draft.asSaid ??= popupBox.sources.read();
+    state.draft.proposal = null;
+    popupBox.sources.load({ text: suggested });
     remembering.offer(corrected);
     ui.fixSuggestion.hidden = true;
     ui.popText.focus();
   }
-  if (act === "fix-dismiss") ui.fixSuggestion.hidden = true;
+  if (act === "fix-dismiss") {
+    ui.fixSuggestion.hidden = true;
+    if (state.draft) state.draft.proposal = null;
+  }
+  if (act === "seal") sealDraft({ asSaid: false });
+  if (act === "seal-as-said") sealDraft({ asSaid: true });
+  const flavourChoice = event.target.closest("[data-flavour]");
+  if (flavourChoice && state.draft) {
+    state.draft.flavour = flavourChoice.dataset.flavour;
+    state.draft.flavourChosen = true;
+    syncSealing();
+  }
   if (act === "cancel") closePopover();
   if (act === "send") commitDraft({ sendNow: true });
   if (act === "keep") {
