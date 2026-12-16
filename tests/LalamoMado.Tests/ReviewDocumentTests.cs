@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LalamoMado.Server;
 
 namespace LalamoMado.Tests;
@@ -148,5 +149,113 @@ public sealed class ReviewDocumentTests : IDisposable
         Assert.Null(first.Quote);
         Assert.Null(first.Lines);
         Assert.Equal("a1", second.ReplyTo);
+    }
+
+    [Theory]
+    [InlineData("page.html", DocumentFormats.Html)]
+    [InlineData("Page.HTM", DocumentFormats.Html)]
+    [InlineData("plan.md", DocumentFormats.Markdown)]
+    [InlineData("notes.txt", DocumentFormats.Markdown)]
+    [InlineData("page.html.md", DocumentFormats.Markdown)]
+    public void A_document_is_html_by_its_extension_and_markdown_otherwise(string name, string format)
+    {
+        var file = Path.Combine(folder, name);
+        File.WriteAllText(file, "x");
+
+        Assert.Equal(format, new ReviewDocument("d1", file, new LastSeenVersions(Path.Combine(folder, "last-seen"))).Format);
+    }
+
+    const string Page = """
+        <!doctype html>
+        <html>
+        <body>
+        <div class="card">
+          <p>Ship it <b>on</b> Friday.</p>
+        </div>
+        </body>
+        </html>
+        """;
+
+    (ReviewDocument Document, int CardStart, int CardEnd) HtmlPage()
+    {
+        var page = Path.Combine(folder, "page.html");
+        File.WriteAllText(page, Page);
+        var document = new ReviewDocument("d1", page, new LastSeenVersions(Path.Combine(folder, "last-seen")));
+        document.Load();
+        return (document, Page.IndexOf("<div class=\"card\">", StringComparison.Ordinal), Page.IndexOf("</div>", StringComparison.Ordinal) + "</div>".Length);
+    }
+
+    [Fact]
+    public void An_html_page_is_not_rendered_here_marks_no_changes_and_names_where_its_frame_loads()
+    {
+        var (document, _, _) = HtmlPage();
+        document.ServeView("i", null);
+        File.WriteAllText(document.Path, Page.Replace("Friday", "Monday"));
+        document.Load();
+
+        var view = document.ServeView("i", null, "http://localhost:4100");
+
+        Assert.Equal(DocumentFormats.Html, view.Format);
+        Assert.Equal("", view.Html);
+        Assert.Empty(view.Changes);
+        Assert.Equal("http://localhost:4100/html/d1/", view.FrameUrl);
+    }
+
+    [Fact]
+    public void A_selection_on_an_html_page_is_found_by_its_quote_within_its_element_and_carries_the_start_tag_and_the_frame_s_width()
+    {
+        var (document, cardStart, cardEnd) = HtmlPage();
+
+        var located = document.Locate(new ClientAnnotation("a1", "comment", "Sooner?", "span",
+            new ClientAnchor("it on Friday", "Ship ", ".", 0, cardStart, cardEnd), Html: new ClientHtml(390)));
+
+        Assert.Equal("5", located.Lines);
+        Assert.True(located.Exact);
+        Assert.Equal((Page.IndexOf("it <b>", StringComparison.Ordinal), Page.IndexOf("Friday", StringComparison.Ordinal) + "Friday".Length), (located.SourceStart, located.SourceEnd));
+        Assert.Equal(new HtmlTarget("<div class=\"card\">", 390), located.Html);
+    }
+
+    [Fact]
+    public void A_picked_box_on_an_html_page_is_its_element_s_own_range_exact_whatever_text_it_shows()
+    {
+        var (document, cardStart, cardEnd) = HtmlPage();
+
+        var located = document.Locate(new ClientAnnotation("a1", "change", "More air around it", AnnotationScopes.Block,
+            new ClientAnchor("Ship it on Friday.", "", "", 0, cardStart, cardEnd), Html: new ClientHtml(1280)));
+
+        Assert.Equal("4-6", located.Lines);
+        Assert.True(located.Exact);
+        Assert.Equal((cardStart, cardEnd), (located.SourceStart, located.SourceEnd));
+        Assert.Equal("Ship it on Friday.", located.Quote);
+        Assert.Equal(new HtmlTarget("<div class=\"card\">", 1280), located.Html);
+    }
+
+    [Fact]
+    public void A_comment_on_no_element_of_an_html_page_carries_only_the_frame_s_width_and_a_reply_nothing()
+    {
+        var (document, _, _) = HtmlPage();
+
+        var general = document.Locate(new ClientAnnotation("a1", "comment", "Too cramped", "general", null, Html: new ClientHtml(390)));
+        var reply = document.Locate(new ClientAnnotation("a2", null, "And on a phone?", "span", null, ReplyTo: "a1", Html: new ClientHtml(390)));
+
+        Assert.Equal(new HtmlTarget(null, 390), general.Html);
+        Assert.Null(reply.Html);
+    }
+
+    [Fact]
+    public void A_markdown_annotation_reaches_the_agent_as_it_always_did_with_no_html_even_when_a_page_sends_some()
+    {
+        var plan = Path.Combine(folder, "plan.md");
+        File.WriteAllText(plan, "# Plan\n\nThe export runs at night.\n");
+        var document = new ReviewDocument("d1", plan, new LastSeenVersions(Path.Combine(folder, "last-seen")));
+        document.Load();
+
+        var located = document.Locate(new ClientAnnotation("a1", "question", "Why?", "span",
+            new ClientAnchor("export runs", "The ", " at", 0, 8, 33), Html: new ClientHtml(390)));
+
+        Assert.Equal(DocumentFormats.Markdown, document.Format);
+        Assert.Equal("""{"id":"a1","label":"question","text":"Why?","scope":"span","quote":"export runs","lines":"3","sourceStart":12,"sourceEnd":23,"exact":true}""",
+            JsonSerializer.Serialize(located, Wire.Json));
+        Assert.Null(document.ServeView("i", null, "http://localhost:4100").FrameUrl);
     }
 }

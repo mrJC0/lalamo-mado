@@ -43,7 +43,9 @@ public sealed class SealGuard : IDisposable
     /// <summary>A file no review had open was not watched: every open checks it against the ledger and warns then.</summary>
     void OnOpened(ReviewDocument document)
     {
-        var watch = watches.GetOrAdd(document.DocId, _ => new Lazy<Watch>(() => StartWatching(document))).Value;
+        if (document.Format == DocumentFormats.Html)
+            return;
+        var watch =watches.GetOrAdd(document.DocId, _ => new Lazy<Watch>(() => StartWatching(document))).Value;
         // Off the request: `open` answers at once, and the warning, if any, comes on `wait`.
         _ = Task.Run(() => CheckSafely(document, watch, opening: true));
     }

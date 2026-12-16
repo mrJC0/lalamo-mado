@@ -43,6 +43,17 @@ public static class Decisions
     };
 }
 
+/// <summary>What a review document is (plan 31): each format has its own page, labels and settings behind one server.</summary>
+public static class DocumentFormats
+{
+    public const string Markdown = "markdown";
+    public const string Html = "html";
+
+    /// <summary>By the extension alone: <c>.html</c> and <c>.htm</c> are HTML, anything else Markdown, as every review was before.</summary>
+    public static string Of(string path) =>
+        System.IO.Path.GetExtension(path).ToLowerInvariant() is ".html" or ".htm" ? Html : Markdown;
+}
+
 public static class AnnotationScopes
 {
     public const string Block = "block";
@@ -112,9 +123,13 @@ public sealed record ClientAnchor(string Quote, string Prefix, string Suffix, in
 /// <param name="Alternatives">The recognizer's other guesses at each phrase it settled on.</param>
 /// <param name="Skills">The known skills its text names as <c>/name</c>, so the agent sees them without parsing.</param>
 /// <param name="LocalTranscript">On a fix with ⚙ "Fix with Local's transcript too": what Whisper heard of the same speech, beside the text Chrome wrote.</param>
+/// <param name="Html">From the HTML page only (plan 31); the Markdown page sends none.</param>
 public sealed record ClientAnnotation(string Id, string? Label, string? Text, string Scope, ClientAnchor? Anchor, string[]? Labels = null,
     string? MarkId = null, string? MarkSet = null, string? ReplyTo = null, int[][]? SpokenRanges = null, PhraseGuesses[]? Alternatives = null, string[]? Skills = null,
-    string? LocalTranscript = null);
+    string? LocalTranscript = null, ClientHtml? Html = null);
+
+/// <param name="Viewport">The frame's width in CSS pixels when the reviewer made the annotation.</param>
+public sealed record ClientHtml(int? Viewport = null);
 
 public sealed record PhraseGuesses(string Phrase, string[]? Others);
 
@@ -127,6 +142,7 @@ public sealed record AgentTicks(bool Repo = false, bool Brief = false, string? M
 /// <param name="Sealing">For a <c>fix</c> on words about to be sealed: the flavour, <c>exact</c> or <c>fixed</c>, which says what may be fixed.</param>
 public sealed record BrowserEvent(string Kind, string? Mode, string? Decision, ClientAnnotation[]? Annotations, string? FixId = null, AgentTicks? Agent = null, string? Sealing = null);
 
+/// <param name="Html">What only an HTML page knows (plan 31); null for Markdown, so its events read as they always did.</param>
 public sealed record AgentAnnotation(
     string Id,
     string? Label,
@@ -146,7 +162,14 @@ public sealed record AgentAnnotation(
     Dictionary<string, string[]>? Maybe = null,
     string? ReplyTo = null,
     string[]? Skills = null,
-    string? LocalTranscript = null);
+    string? LocalTranscript = null,
+    HtmlTarget? Html = null);
+
+/// <summary>An HTML annotation's own channel for the agent (plan 31): shared fields keep one meaning, and what only HTML knows stays here.</summary>
+/// <param name="Element">The start tag of the element the anchor lies in, as written, to find a box by when the file changed since — a box with no text has an empty quote.
+/// null for a comment on no element, or where no start tag begins at the place the page sent.</param>
+/// <param name="Viewport">The frame's width in CSS pixels when the reviewer made the annotation.</param>
+public sealed record HtmlTarget(string? Element, int? Viewport);
 
 /// <param name="Round">Increments with each `open` after a submit; events of an older round are never delivered.</param>
 /// <param name="Glossary">On a <c>fix</c>, and on an event with a dictated annotation: the reviewer's terms and known mishearings, when there are any.</param>
@@ -257,8 +280,11 @@ public sealed record OpenResult(string DocId, string Url, string Path, bool Reop
 /// <param name="Changes">What changed since the page last loaded this doc; empty on a first open.</param>
 /// <param name="Channel"><c>release</c> or <c>dev</c>: the page marks a dev build so it is never taken for the released one.</param>
 /// <param name="RepoIcon">The repo's emoji, leading the tab title; <paramref name="RepoColor"/> the reviewer's colour for the repo, as <c>#rrggbb</c>.</param>
+/// <param name="Html">The rendered Markdown; empty for an HTML page, whose frame loads its own stamped copy from <paramref name="FrameUrl"/>.</param>
+/// <param name="Format">One of <see cref="DocumentFormats"/>.</param>
+/// <param name="FrameUrl">An HTML page's stamped copy, on the frame's own origin (<c>http://localhost:{port}/html/{docId}/</c>); null for Markdown.</param>
 public sealed record DocumentView(string DocId, string Path, string FileName, string Html, string Hash, string Instance, bool Submitted, BlockChange[] Changes, DateTimeOffset SavedAt, string Channel, string? Commit, PathInText[] Paths,
-    string? RepoIcon = null, string? RepoColor = null);
+    string? RepoIcon = null, string? RepoColor = null, string Format = DocumentFormats.Markdown, string? FrameUrl = null);
 
 public sealed record DocumentStatus(string DocId, int Round, string Path, string Url, bool BrowserConnected, bool Submitted, int PendingEvents, bool Listening);
 

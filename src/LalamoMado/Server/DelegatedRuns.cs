@@ -132,7 +132,7 @@ public sealed class DelegatedRuns(CommentLabels labels, DocumentRegistry registr
     public void Start(ReviewDocument document, AgentAnnotation annotation, RunChoice choice, string? brief)
     {
         var description = annotation.Label is { } label
-            ? labels.For(document.Path, document.SessionLabels).Labels.FirstOrDefault(known => known.Id == label)?.Description
+            ? labels.For(document.Path, document.SessionLabels, document.Format).Labels.FirstOrDefault(known => known.Id == label)?.Description
             : null;
         var prompt = RunPlan.Prompt(LongPath.Of(document.Path), annotation, description, choice.Button?.Prompt, brief);
         var run = new DocumentRuns.ThreadRun(choice, SetupFor(document.Path, choice));

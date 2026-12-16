@@ -18,7 +18,8 @@ import { bindRemembering } from "./remember.js";
 import { trackSources } from "./spoken.js";
 import { bindThreads, closeThreadView, openThreadCard, openThreadPanel, progressNode, refreshThreadViews, replyBox, threadPanelOpen, turnNode } from "./thread.js";
 import { bindMarks, applyMarkMessage, locateMarks, markAt, markHighlights, paintMarkTicks, markCount } from "./marks.js";
-import { bindChats, chatActivity, closeChatsMenu, isPinned, noteClosed, noteOpened, renderChats, restoreChats, savedChats, togglePin } from "./chats.js";
+import { bindChats, chatActivity, closeChatsMenu, isPinned, isUnread, noteClosed, noteOpened, renderChats, restoreChats, savedChats, togglePin } from "./chats.js";
+import { bindOverview, closeOverview, nameOverviewKey, refreshOverview } from "./overview.js";
 import { prepareLinks, linkPaths, unlinkPaths } from "./links.js";
 import { bindShow, showTarget } from "./show.js";
 import { setLabels, allLabels, labelFor, labelIdsOf, highlightOf, highlightNames, renderChips, markChips, insertTag } from "./labels.js";
@@ -99,6 +100,7 @@ const nameGeneralKey = () => (ui.general.title = withKey("A comment on the docum
 onHotkeysChange(() => {
   namePopupKeys();
   nameGeneralKey();
+  nameOverviewKey();
   if (state.draft) renderDraftChips();
 });
 restorePaneWidths();
@@ -354,7 +356,10 @@ function render() {
   renderSubmit();
   renderOutlineBadges([...state.located.values()].map((at) => at.start));
   refreshThreadViews();
-  if (state.caughtUp) renderChats(chatList());
+  if (state.caughtUp) {
+    renderChats(chatList());
+    refreshOverview();
+  }
 }
 
 // Annotations restored from before timestamps existed fall back to their id order.
@@ -1343,7 +1348,7 @@ ui.popover.addEventListener("keydown", (event) => {
 
 // Esc closes the topmost thing, one at a time.
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || closeSkillPicker() || closePalette() || closeChatsMenu()) return;
+  if (event.key !== "Escape" || closeOverview() || closeSkillPicker() || closePalette() || closeChatsMenu()) return;
   if (!ui.popover.hidden) {
     if (!closePlaceMenu()) closePopover();
   } else if (!closeThreadView()) dropPick();
@@ -1533,6 +1538,19 @@ bindChanges({
     }
   },
 });
+bindOverview({
+  chats: () => chatList(),
+  threadFor,
+  activity: chatActivity,
+  isPinned,
+  isUnread,
+  openChat: (id) => {
+    const range = state.located.get(id)?.range ?? state.replies.find((reply) => threadIdOf(reply) === id && reply.located)?.located.range;
+    if (range) reveal(range);
+    openThreadPanel(id);
+  },
+});
+nameOverviewKey();
 bindShow({
   busy: () => !ui.popover.hidden || document.activeElement === replyBox.textarea,
   threadRange: (id) =>

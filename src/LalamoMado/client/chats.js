@@ -61,6 +61,12 @@ export function noteClosed() {
 
 export const isPinned = (id) => kept.pinned.includes(id);
 
+/** A reply in it you have not opened, as ● says on its chip. */
+export function isUnread(id) {
+  const chat = chats.find((candidate) => candidate.id === id);
+  return !!chat && unread(chat);
+}
+
 /** Pinning moves the chip into the pinned group; unpinning puts it into the first slot after the rule, so no other chip moves. */
 export function togglePin(id) {
   if (isPinned(id)) {

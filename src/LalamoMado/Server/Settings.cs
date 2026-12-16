@@ -166,6 +166,7 @@ public static class SettingsRegistry
         Hotkey("dictation.toggle", "Start or stop dictating", "Ctrl+D"),
         Hotkey("skills.open", "Open the skill picker in a comment", "Ctrl+Space"),
         Hotkey("stamp.palette", "Open the label palette; twice, stamp with the last label again", "Ctrl+Shift tapped", KeyForms.ComboOrTap),
+        Hotkey("chats.overview", "Open the chat overview: every chat on one screen, with a search", ""),
         .. labels.Where(label => label.Hidden != true && label.Point != true).Select(label =>
             Hotkey($"label.{label.Id}", $"Label {label.Icon} {label.Name}: pick it in a comment, or stamp with it", label.Hotkey is { } digit ? $"Alt+{digit}" : "", KeyForms.AltDigit)),
     ];

@@ -974,7 +974,8 @@ try {
   await chatsPage.eval(pageHelpers);
   const slotsOf = () => chatsPage.eval(`[...document.querySelectorAll("#chats > .chat-chip, #chats > .chat-slot, #chats > .chats-rule")].map((node) => node.dataset.thread ?? (node.classList.contains("chats-rule") ? "|" : "-")).join(" ")`);
   const moreText = () => chatsPage.eval(`document.querySelector("#chats .chats-more")?.textContent ?? ""`);
-  const setStripWidth = (width) => chatsPage.eval(`document.querySelector("#bar-middle").style.cssText = "flex: none; width: ${width}px"`);
+  // The width the chips get; the overview button beside them (plan 27) takes its own on top.
+  const setStripWidth = (width) => chatsPage.eval(`document.querySelector("#bar-middle").style.cssText = "flex: none; width: calc(${width}px + var(--chats-overview-width) + 6px)"`);
   const chipOf = (id) => `#chats .chat-chip[data-thread="${id}"]`;
   const panelTitle = () => chatsPage.eval(`document.querySelector("#thread-panel .thread-title").textContent`);
   const sendFollowUp = (text) => chatsPage.eval(`(() => {

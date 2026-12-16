@@ -1,0 +1,16 @@
+{
+  "labels": [
+    { "id": "comment", "icon": "💬", "name": "Comment", "color": "#eab308",
+      "description": "A remark on the page. Act on it if it asks for something, in the .html source at `lines`; otherwise acknowledge it." },
+    { "id": "question", "icon": "❓", "name": "Question", "color": "#8b5cf6", "hotkey": 4,
+      "description": "Answer it in the page; do not edit the file for it." },
+    { "id": "change", "icon": "✏️", "name": "Change", "color": "#14b8a6",
+      "description": "Edit the element at `lines` in the .html source, its start tag in `html.element`, as the comment describes; the page reloads on save." },
+    { "id": "move", "icon": "➡️", "name": "Move here", "color": "#3b82f6",
+      "description": "Move the element at `lines` in the .html source to where the comment says it goes." },
+    { "id": "good", "icon": "✅", "name": "Keep", "color": "#22c55e", "hotkey": 5,
+      "description": "Keep it as it stands; change nothing." },
+    { "id": "reject", "icon": "❌", "name": "Drop", "color": "#ef4444", "hotkey": 6,
+      "description": "Remove the element at `lines` from the .html source, start tag to end tag." }
+  ]
+}

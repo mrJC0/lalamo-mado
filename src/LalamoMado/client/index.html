@@ -20,6 +20,7 @@
     <button id="changes-toggle" type="button" aria-pressed="true" hidden title="Show or hide the marks of what changed since you last saw this document">Changes</button>
     <div id="bar-middle">
       <nav id="chats" aria-label="Chats"></nav>
+      <button id="chats-overview" type="button" title="Every chat on one screen, with a search across them all; a double-click on the strip's empty space opens it too">▦</button>
       <span id="banner" role="status" hidden></span>
       <button id="show-offer" type="button" hidden title="The agent asked to show you this place while you were busy: click to go there"></button>
     </div>
@@ -197,6 +198,15 @@
     <div class="pop-edge" data-edge="ne"></div><div class="pop-edge" data-edge="nw"></div>
     <div class="pop-edge" data-edge="se"></div><div class="pop-edge" data-edge="sw"></div>
   </section>
+
+  <div id="chat-overview" role="dialog" aria-label="Every chat" hidden>
+    <div class="overview-bar">
+      <input type="search" placeholder="Search every chat: its label, its passage, every turn" aria-label="Search every chat">
+      <span class="overview-count"></span>
+      <button type="button" data-act="close" title="Close — Esc">×</button>
+    </div>
+    <div class="overview-grid"></div>
+  </div>
 
   <div id="thread-card" role="dialog" aria-label="Thread" hidden>
     <div class="thread-turns"></div>

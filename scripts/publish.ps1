@@ -45,5 +45,9 @@ $tour = Join-Path $Out 'tour'
 if (Test-Path $tour) { Remove-Item $tour -Recurse -Force }
 Copy-Item (Join-Path $repo 'onboarding' 'tour') $tour -Recurse
 Remove-Item (Join-Path $tour 'img' 'draw.mjs')
+# The agent's guide to HTML reviews (plan 31), read on the first HTML event.
+$htmlGuide = Join-Path $Out 'html'
+if (Test-Path $htmlGuide) { Remove-Item $htmlGuide -Recurse -Force }
+Copy-Item (Join-Path $repo 'onboarding' 'html') $htmlGuide -Recurse
 
 Write-Host "edit-md ($Rid, $Channel, $($commit ? $commit : 'no commit')) published to $(Resolve-Path $Out)"

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using LalamoMado.Html;
 using LalamoMado.Markdown;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -35,6 +36,7 @@ public static class ReviewServer
         builder.Services.AddSingleton(new LastSeenVersions(LastSeenVersions.NextTo(Preferences.DefaultPath)));
         builder.Services.AddSingleton(new SealLedger(SealLedger.NextTo(Preferences.DefaultPath)));
         builder.Services.AddSingleton<SealGuard>();
+        builder.Services.AddSingleton<HtmlReload>();
         builder.Services.AddSingleton(new LocalDictation(LocalDictation.NextTo(Preferences.DefaultPath)));
         builder.Services.AddSingleton(new CommentLabels(Path.Combine(clientDirectory, CommentLabels.FileName), CommentLabels.DefaultUserPath));
         builder.Services.AddSingleton(new SendButtons(Path.Combine(clientDirectory, SendButtons.FileName), SendButtons.DefaultUserPath));
@@ -46,6 +48,7 @@ public static class ReviewServer
 
         var app = builder.Build();
         app.Services.GetRequiredService<SealGuard>();
+        app.Services.GetRequiredService<HtmlReload>();
         var instance = Guid.NewGuid().ToString("N")[..8];
         var startedAt = DateTimeOffset.Now;
         var stopping = app.Lifetime.ApplicationStopping;
@@ -58,6 +61,21 @@ public static class ReviewServer
         var overlayDirectory = Directory.CreateDirectory(OverlayDirectory).FullName;
         var clientFiles = new CompositeFileProvider(new PhysicalFileProvider(overlayDirectory), new PhysicalFileProvider(clientDirectory));
         string baseUrl = "";
+
+        // Two origins on one listener (plan 31): the reviewed page's frame on localhost, the review page and the API on 127.0.0.1.
+        // A script in the frame must never act through the API — not across origins, which carry an Origin header, nor on its own, by a plain GET that carries none.
+        app.Use(async (http, next) =>
+        {
+            var onFrameOrigin = string.Equals(http.Request.Host.Host, FrameHost, StringComparison.OrdinalIgnoreCase);
+            var api = http.Request.Path.StartsWithSegments("/api");
+            if (api && string.Equals(http.Request.Headers.Origin.ToString(), FrameOrigin(http.Connection.LocalPort), StringComparison.OrdinalIgnoreCase))
+                http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            // The frame's origin serves the reviewed page and nothing else; the review page's origin everything but it.
+            else if (onFrameOrigin != http.Request.Path.StartsWithSegments("/html"))
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+            else
+                await next(http);
+        });
 
         // A reinstall or a tailored client swaps these files under a running browser: always revalidate, never serve a stale module.
         app.UseStaticFiles(new StaticFileOptions
@@ -80,12 +98,41 @@ public static class ReviewServer
         {
             if (registry.Find(docId) is not { } document)
                 return Results.NotFound();
+            var isHtml = document.Format == DocumentFormats.Html;
+            // An HTML page's folder is served on the frame's origin only: a page beside it served here would run its scripts beside the API.
             if (!string.IsNullOrEmpty(relative))
-                return FileBesideDocument(document, relative);
+                return isHtml ? Results.NotFound() : FileBesideDocument(document, relative);
             if (!http.Request.Path.Value!.EndsWith('/'))
                 return Results.Redirect($"/d/{docId}/");
             http.Response.Headers.CacheControl = "no-cache";
-            return Results.File(clientFiles.GetFileInfo("index.html").PhysicalPath!, "text/html; charset=utf-8");
+            if (!isHtml)
+                return Results.File(clientFiles.GetFileInfo("index.html").PhysicalPath!, "text/html; charset=utf-8");
+            var htmlPage = clientFiles.GetFileInfo(HtmlReviewPage);
+            return htmlPage.Exists
+                ? Results.File(htmlPage.PhysicalPath!, "text/html; charset=utf-8")
+                : Results.Text($"The HTML review page ({HtmlReviewPage}) is not built yet.", "text/plain; charset=utf-8", statusCode: StatusCodes.Status503ServiceUnavailable);
+        });
+
+        // The reviewed page on the frame's own origin (plan 31): stamped with each element's place in the file, the bridge injected, its folder beside it.
+        app.MapGet("/html/bridge.js", (HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "no-cache";
+            var bridge = clientFiles.GetFileInfo(HtmlBridgeScript);
+            return bridge.Exists ? Results.File(bridge.PhysicalPath!, "text/javascript; charset=utf-8") : Results.NotFound();
+        });
+
+        app.MapGet("/html/{docId}/{**relative}", (string docId, string? relative, DocumentRegistry registry, HttpContext http) =>
+        {
+            if (registry.Find(docId) is not { Format: DocumentFormats.Html } document)
+                return Results.NotFound();
+            // Reload on save reloads the frame, and a stylesheet the browser kept would hide the change it was saved for.
+            http.Response.Headers.CacheControl = "no-cache";
+            if (!string.IsNullOrEmpty(relative))
+                return FileBesideDocument(document, relative);
+            if (!http.Request.Path.Value!.EndsWith('/'))
+                return Results.Redirect($"/html/{docId}/");
+            var bridge = $"<script src=\"/html/bridge.js\" data-edmd-parent=\"{baseUrl}\"></script>";
+            return Results.Content(HtmlStamping.Stamp(document.Source, bridge), "text/html; charset=utf-8");
         });
 
         var api = app.MapGroup("/api");
@@ -109,21 +156,26 @@ public static class ReviewServer
                 ? BrowserLauncher.Open(DocUrl(baseUrl, document), newWindow: !registry.All.Any(d => d.BrowserConnected))
                 : null;
             return Results.Ok(new OpenResult(document.DocId, DocUrl(baseUrl, document), document.Path, reopened, document.BrowserConnected,
-                launch?.Browser, launch?.NewWindow, document.Changes.Length, labels.For(document.Path, document.SessionLabels).Custom ? "custom" : "default",
+                launch?.Browser, launch?.NewWindow, document.Changes.Length, labels.For(document.Path, document.SessionLabels, document.Format).Custom ? "custom" : "default",
                 registry.AgentEvents.AgentListeningFor(document.DocId)));
         });
 
-        api.MapGet("/docs/{docId}", (string docId, DocumentRegistry registry) =>
-            registry.Find(docId) is { } d ? Results.Ok(d.ServeView(instance, serveFolder)) : Results.NotFound());
+        api.MapGet("/docs/{docId}", (string docId, DocumentRegistry registry, HttpContext http) =>
+            registry.Find(docId) is { } d ? Results.Ok(d.ServeView(instance, serveFolder, FrameOrigin(http.Connection.LocalPort))) : Results.NotFound());
 
         api.MapGet("/docs/{docId}/source", (string docId, DocumentRegistry registry) =>
             registry.Find(docId) is { } d ? Results.Text(d.Source, "text/plain; charset=utf-8") : Results.NotFound());
 
         api.MapPost("/docs/{docId}/source-of", (string docId, SourceOfRequest request, DocumentRegistry registry) =>
-            registry.Find(docId) is { } d ? Results.Ok(d.SourceOf(request.Anchor, request.Scope)) : Results.NotFound());
+            registry.Find(docId) switch
+            {
+                null => Results.NotFound(),
+                { Format: DocumentFormats.Html } => NotForHtmlYet("Copying a selection's source"),
+                var d => Results.Ok(d.SourceOf(request.Anchor, request.Scope)),
+            });
 
         api.MapGet("/docs/{docId}/labels", (string docId, DocumentRegistry registry, CommentLabels labels) =>
-            registry.Find(docId) is { } d ? Results.Ok(labels.For(d.Path, d.SessionLabels)) : Results.NotFound());
+            registry.Find(docId) is { } d ? Results.Ok(labels.For(d.Path, d.SessionLabels, d.Format)) : Results.NotFound());
 
         // The session list: set by the agent for this review only; an empty list that replaces nothing clears it.
         api.MapPost("/docs/{docId}/labels", (string docId, LabelList list, DocumentRegistry registry, CommentLabels labels) =>
@@ -134,7 +186,7 @@ public static class ReviewServer
                 return Results.BadRequest(new { error = problem });
             document.SessionLabels = list is { Labels.Length: 0, Replace: false } ? null : list;
             document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Labels, DateTimeOffset.Now));
-            return Results.Ok(labels.For(document.Path, document.SessionLabels));
+            return Results.Ok(labels.For(document.Path, document.SessionLabels, document.Format));
         });
 
         api.MapGet("/docs/{docId}/buttons", (string docId, DocumentRegistry registry, SendButtons buttons) =>
@@ -334,6 +386,8 @@ public static class ReviewServer
         {
             if (registry.Find(docId) is not { } document)
                 return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (document.Format == DocumentFormats.Html)
+                return NotForHtmlYet("`mark`");
             if (string.IsNullOrWhiteSpace(request.Set) || request.Marks is null || request.Marks.Any(mark => string.IsNullOrWhiteSpace(mark?.Label)))
                 return Results.BadRequest(new { error = "Needs a set name and a list of marks, each with a label and a quote." });
             return Results.Ok(document.Mark(request.Set.Trim(), request.Marks));
@@ -387,6 +441,8 @@ public static class ReviewServer
                 return Results.NotFound(new { error = $"Unknown doc {docId}" });
             if (document.Submitted)
                 return Results.Conflict(new { error = $"Review {docId} is submitted and its page closed; answer in chat, or `edit-md open` the path again for a new round." });
+            if (push.Quote is not null && document.Format == DocumentFormats.Html)
+                return NotForHtmlYet("`push --quote`");
             if (string.IsNullOrWhiteSpace(push.Text))
                 return Results.BadRequest(new { error = "Reply text is empty." });
             var browserConnected = document.BrowserConnected;
@@ -407,6 +463,8 @@ public static class ReviewServer
         {
             if (registry.Find(docId) is not { } document)
                 return Results.NotFound(new { error = $"Unknown doc {docId}" });
+            if (document.Format == DocumentFormats.Html)
+                return NotForHtmlYet("`show`");
             if (!document.BrowserConnected)
                 return Results.Conflict(new { error = $"No tab shows {docId}: `open` it first." });
             ShowTarget target;
@@ -555,7 +613,7 @@ public static class ReviewServer
         {
             // Labels are looked up for a document; a file name in the folder stands in for one, as only its folder counts.
             var documentOrStandIn = document?.Path ?? Path.Combine(where ?? Environment.CurrentDirectory, "settings.md");
-            return SettingsRegistry.For(local.Status(), labels.For(documentOrStandIn, document?.SessionLabels).Labels, CodeHighlighters.Found(clientFiles));
+            return SettingsRegistry.For(local.Status(), labels.For(documentOrStandIn, document?.SessionLabels, document?.Format ?? DocumentFormats.Markdown).Labels, CodeHighlighters.Found(clientFiles));
         }
 
         api.MapGet("/settings", (string? docId, string? where, DocumentRegistry registry, Preferences preferences, LocalDictation local, CommentLabels labels) =>
@@ -635,6 +693,9 @@ public static class ReviewServer
 
     const string ModelsKey = "delegated.models";
     const string CustomStylesheet = "custom.css";
+    const string HtmlReviewPage = "html.html";
+    const string HtmlBridgeScript = "html-bridge.js";
+    const string FrameHost = "localhost";
     const string ExplainChangesKey = "review.explainChanges";
     const int MostLaunchedAtOnce = 8;
 
@@ -832,6 +893,11 @@ public static class ReviewServer
         TimeSpan.FromSeconds(Math.Clamp(requestedSeconds ?? defaultSeconds, 1, (int)MaxLongPoll.TotalSeconds));
 
     static string DocUrl(string baseUrl, ReviewDocument document) => $"{baseUrl}/d/{document.DocId}/";
+
+    /// <summary>The same listener as the review page, a different origin to the browser (plan 31): a script in the reviewed page reaches neither the page nor the API.</summary>
+    static string FrameOrigin(int port) => $"http://{FrameHost}:{port}";
+
+    static IResult NotForHtmlYet(string what) => Results.Conflict(new { error = $"{what} is not for HTML pages yet." });
 
     static string IndexPage(DocumentRegistry registry)
     {

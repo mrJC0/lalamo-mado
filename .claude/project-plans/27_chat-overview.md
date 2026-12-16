@@ -45,8 +45,9 @@ Raw, as dictated; misheard words left in (*ships* = chips, *charts* = chats).
 
 ## Tasks
 - [x] Work it out as a plan (2026-12-14); reviewed in edit-md, round 1 the same day.
-- [ ] Step 1: the overlay and its search.
-- [ ] Step 2: the tour's line.
+- [x] Step 1: the overlay and its search — built 2026-12-16 (`client/overview.js`, the ▦ button beside the strip with a width of its own, `hotkeys.chats.overview` with no default key, `isUnread` from the strip); gate passed in `tests/e2e/overview.mjs`, 4 checks; `roundtrip.mjs` 69 green, its strip widths now giving the button its own room.
+  Searching matches every word as typed, anywhere in a card, so a part of a word finds it; while searching, a turn shows two lines around its first hit, unclamped on hover.
+- [ ] Step 2: the tour's line — with onboarding (05), which goes last (01, item 17).
 - [ ] Real use (step 3).
 
 ## Decisions / notes

@@ -1,9 +1,11 @@
 ---
 feature: ai-writer
-status: parked
+status: idea
 created: 2026-11-19
 ---
 # 18 AI writer — write with the agent and watch the text change, every version a slider step away
+
+> **An idea since 2026-12-16**, moved out of the plans (it was plan 18), beside its relatives `block-document-orchestration.md` and `multi-session-dynamic-document-hub.md`: all three circle 01's non-goal, a WYSIWYG AI-powered editor. Its open questions stay unanswered; it returns to the plans through `/project-planner` if picked up.
 
 ## Goal
 Write a text with the agent faster than by hand: a letter, a reply, a short piece (asked 2026-11-19).

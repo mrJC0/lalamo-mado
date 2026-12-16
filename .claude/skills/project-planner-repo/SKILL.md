@@ -49,6 +49,7 @@ created: <YYYY-MM-DD>
 ## Decisions / notes
 ```
 Then review it: Read and follow `C:/Users/jcernohub/.claude/skills/edit-md/SKILL.md` with the plan file as its path; it is user-only, so read it rather than call it.
+Sealed blocks (`<!-- 🔏 sealed … -->` … `<!-- /sealed … -->`) are the reviewer's own words and the plan's fixed requirements: never reword, condense or drop them, and quote them word for word in *Decided in review*.
 `status` moves draft → active → landed → validated; approve to implement only once it holds.
 If commit-per-iteration is on, each applied review round is a small commit of just the plan file on its `plan/<feature>` branch.
 The granularity is deliberate: the per-iteration history is a record to mine later for how these plan files actually get worked.

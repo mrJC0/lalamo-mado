@@ -1,9 +1,11 @@
 ---
 feature: lenses-and-payoff
-status: parked
+status: idea
 created: 2026-11-02
 ---
 # 11 Lenses, quiz and payoff — keep the reviewer in the document
+
+> **An idea since 2026-12-16**, moved out of the plans (it was plan 11): "nothing terribly practical at the moment" (review 2026-12-16). Its open questions stay unanswered; it returns to the plans through `/project-planner` if picked up.
 
 ## Goal
 A review should hold attention and pay back the effort put into it (asked 2026-11-02, from a session brainstorm on focus and engagement).

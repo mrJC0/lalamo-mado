@@ -1,11 +1,88 @@
 ---
 feature: html-review
-status: idea
+status: landed
 created: 2026-12-11
 ---
-# HTML review — layouts explored and refined in the browser
+# 31 HTML review — layouts explored and refined in the browser
 
-> **Draft, kept after four review rounds on 2026-12-11.** No decisions open. Next: a plan some time later, or straight to building and settling the rough edges on the running page.
+> **A plan since 2026-12-16, fast-tracked**, moved from `.claude/ideas/` after four review rounds on 2026-12-11 and a note on 2026-12-16.
+> The design below stands as reviewed; *Fast track* and *Open — before building* are new, and the full build order further down stays the roadmap.
+
+## Fast track — the first slice (2026-12-16)
+The smallest page you can review a real `.html` in, with nothing of the Markdown page at risk: build order steps 1 and the core of 2.
+
+**In the slice**
+- `edit-md open page.html` opens an HTML review in the session's window, as an `.md` opens today; one `wait`, one queue, threads, replies, the chat strip, dictation and the send row as they are.
+- The page rendered in a frame on its own origin, its folder's CSS, images and fonts served beside it, the agent's scripts running; reload on save of the file or a stylesheet it links.
+- Commenting as on the Markdown page (*The comment stays as it is*): select text for a quote; Alt+click picks the innermost box, Alt+wheel and Alt+↑↓←→ travel the tree from there; either opens the same popup.
+- The agent gets `quote`, `lines` and `exact` as ever, plus `html.element` (the start tag) and `html.viewport` (the frame's width).
+- HTML's own label list, lean — 💬 ❓ ✏️ ➡️ ✅ ❌ — and a short HTML guide beside the binary, read on the first HTML event.
+
+**Later, in build order:** ⏸; viewport presets; a point on empty space; `mark` and `show` by element; HTML's own ⚙ set; variants and change marks; sets, arrows and regions; screenshots and images; the mock skill.
+
+### Steps & gates
+1. **Stamping** — `Html/HtmlStamping.cs`: a positional tokenizer that puts `data-src-start` and `data-src-end` on every start tag of the served copy, leaving the file untouched; the bridge script injected before `</body>`; an anchor located to `lines` by quote within its element, else the element's own range with `exact: false`.
+   *Gate:* unit tests — every element's range in the source, void and self-closing elements, comments, `<script>` and `<style>` bodies, an unclosed `<p>` or `<li>`, a quote found inside its element.
+2. **The server** — `.html` opens as an HTML review behind a format seam in `ReviewDocument` (render, locate); `/html/{docId}/…` serves the stamped page and its folder, scoped to it, on the frame's origin; a file watcher reloads the page on save; `DocumentView` says `format: "html"` and where the frame lives; HTML's labels layered as Markdown's are.
+   *Gate:* `roundtrip.mjs` and the unit tests stay green; `open page.html` answers as an `.md` does; nothing outside the document's folder can be fetched.
+3. **The bridge** — `client/html-bridge.js`, injected into the frame: selection to an anchor, Alt+click pick and its travel with the outline, annotations highlighted in the frame, all through the message contract below.
+4. **The page** — `client/html.html` and its own module, importing the shared ones unchanged (popup, labels, threads, chats, mic, hotkeys, prefs, send row) and copying from `app.js` what is Markdown's.
+   *Gate for 3 and 4:* in `tests/e2e/html.mjs`, a comment on selected text and one on an Alt+clicked box reach the agent with the right `lines` and `html.element`; a reply lands in the thread; a save on disk reloads the frame with the highlights back in place; a script in the page cannot reach the review page or the API.
+5. **The agent's side** — the HTML guide; a line in the edit-md skill pointing to it on the first HTML event.
+   *Gate:* a fresh session reviewing a small HTML page with you edits the right element from your comments.
+
+### Delegation
+Orchestrated by the session; parts with no shared files run in parallel as subagents, each with its own tests; the session integrates, runs every suite and deploys the dev build between rounds.
+- **Round A, in parallel:** stamping (step 1); the bridge (step 3) against the contract below; HTML's label list and its layering.
+- **Round B:** the server (step 2), on stamping's API.
+- **Round C:** the page (step 4), on the server's view and the bridge.
+- **Round D:** the e2e test and the agent's guide (step 5), then your try on the dev build.
+
+### The contract between the page and the frame
+`postMessage` both ways, one shape: `{edmd: 1, type, …}`; the page checks the frame's origin, the bridge the page's.
+- frame → page: `ready {width}`; `selected {quote, prefix, suffix, srcStart, srcEnd}`; `picked {srcStart, srcEnd, text}` (the server reads the start tag from `srcStart`); `clicked {id}`, a plain click on a highlight, to open its card; `cleared`; `resized {width}`.
+- page → frame: `highlight {items: [{id, kind, srcStart, srcEnd, quote?}]}`; `focus {id}`; `outline {srcStart, srcEnd} | null`; `travel {step: "up" | "down" | "left" | "right"}`, added 2026-12-16, as Alt+arrows reach the frame only while it has focus and the popup takes it.
+- As built (round A): quotes read as the browser renders them — whitespace runs one space, `<br>` and block boundaries a space, script and style left out; `outline X` makes X the current pick, so travel goes on from it; a quote not found falls back to a box around its element; a pick and a selection replace each other without `cleared`.
+- The reviewed page's own scripts share the frame's origin and can post `selected`, `picked` or `clicked` too: the page takes them only as pointers, and nothing reaches the agent without the reviewer acting in the popup.
+
+## Open — before building
+1. **The slice:** is *In the slice* the right first cut, or should something from *Later* — ⏸, viewport presets, `mark` and `show` by element — come in now?
+   → As listed: it is the loop end to end, and every *Later* item adds to it without changing it.
+   **Decided in review (2026-12-16, a1):** as listed.
+2. **The frame's own origin:** the same server reached as `localhost` while the review page is on `127.0.0.1` — two origins, one listener — or a second port?
+   → `localhost`: no second listener to start, find a free port for, or keep alive; `AllowedHosts` already admits it.
+   **Decided in review (2026-12-16, a2):** `localhost`. Mostly against accidents rather than attacks: on one origin a mock's own code clearing storage would take your drafts with it.
+3. **Stamping:** a tokenizer of our own, or AngleSharp's parser with its source positions?
+   → Our own: no dependency, start tags exact; an element's end from its end tag, an implicitly closed one ending where its parent or next sibling starts. AngleSharp gives only a start position, so its tree would not spare us the ends.
+   **Decided in review (2026-12-16, a3):** our own — we never build a tree; the browser builds it from the stamped copy, each element keeping its own start tag's position.
+4. **HTML's labels now, or Markdown's until use settles them?**
+   → A short list of HTML's own now, as decided in round 4.
+   **Decided in review (2026-12-16, a8):** HTML's own, kept lean and extended as use asks, never ahead of it: 💬 comment, ❓ question, ✏️ change, ➡️ move here, ✅ keep, ❌ drop.
+5. **Where it is built:** on `main`, the Markdown page untouched and every suite green at each round, or on a branch merged once the slice works?
+   → `main`: the only shared server code moves behind the seam in round B, covered by `roundtrip.mjs` and the unit tests; a branch would only delay finding a break.
+   **Decided in review (2026-12-16, a9):** `main`.
+6. **The left pane:** an outline of the page's headings now, or later?
+   → Later: the right pane (annotations and replies) is the loop; the outline is a nicety.
+   **Decided in review (2026-12-16, a10):** later.
+
+## Tasks
+- [x] Settle *Open — before building* in review (2026-12-16): all six as proposed, the label list leaner.
+- [x] Round A: stamping; the bridge; HTML's labels.
+  - [x] Stamping (`Html/HtmlStamping.cs`, 16 unit tests) and HTML's labels (`client/html_comment_labels.json`, layered under `html_comment_labels.json`, 3 unit tests) — built 2026-12-16 by a subagent; 307 unit tests green.
+    Known approximations: misnested formatting tags (`b`, `i`, `a`) not repaired as the browser does, so a quote in a cloned one falls back to `exact: false`; elements the browser invents (`tbody`, an implied `body`) unstamped, falling back to the nearest stamped ancestor; a copy saved from a stamped page keeps its old stamps.
+  - [x] The bridge (`client/html-bridge.js`) — built 2026-12-16 by a subagent, with its own headless test, `tests/e2e/html-bridge.mjs`, 17 checks; Alt+wheel and Alt+arrows reach the frame through CDP, a real mouse and keyboard on Windows not yet tried.
+- [x] Round B: the server — built 2026-12-16 by a subagent; 318 unit tests, `sealed.mjs` green, `roundtrip.mjs` green with the committed page files.
+  - **The seam:** `IDocumentFormat` (`Server/DocumentFormat.cs`) — `Read`, `ChangesSince`, `Locate`, `TargetOf` — with `MarkdownFormat` making exactly today's calls and `HtmlFormat` beside it; `.html`/`.htm` are HTML.
+  - **On the frame's origin only `/html/` answers;** files beside an HTML page are not served on the review origin; `/api` refuses the frame's `Origin`.
+  - **Reload on save** (`Server/HtmlReload.cs`): the page or any web asset under its folder, settled 300 ms; other `.html` files are variants of their own and reload nothing.
+  - **Refused for HTML for now:** mark, show, `push --quote`, sealed words, copying a selection's source.
+  - Not yet: `html.element` in a delegated run's prompt.
+- [x] Round C: the page — built 2026-12-16 by a subagent: `client/html.html`, `html-app.js`, `html.css`, the shared modules imported unchanged; `tests/e2e/html.mjs`, 10 checks; the bridge's test 19.
+  - **Beyond the brief:** after a save the page re-anchors every annotation against the new source (by the element's whole source, then its start tag), and one not found goes to the agent by its quote alone; the frame is sandboxed without top navigation, so a `_top` link cannot take the review away; `outline null` also drops the bridge's last selection.
+  - **Known:** a reload puts the frame back at the top; Esc inside the frame does not reach the review page; ⚙ still lists Markdown's settings; the overview (27) is not wired into the HTML page yet; a page folder with files changing often reloads the frame often.
+- [x] Round D: the e2e test, the guide, your try.
+  - [x] The guide, `onboarding/html/GUIDE.md`, shipped beside the binary as `html/GUIDE.md` by `publish.ps1`; the edit-md skill reads it before the first HTML event.
+  - [x] Your try on the dev build (2026-12-16): a selected sentence and a picked card arrived with exact `lines` and their element, replies landed in their threads, splitting the pricing card into a section of three reloaded the frame on each save of the page and its stylesheet — "everything ok".
 
 ## What it is
 - **The loop:** the agent writes an `.html` file, you see it rendered, point, draw and talk, and the agent edits the source. Review always works on that file, never on a live page.
@@ -47,6 +124,12 @@ For HTML both are needed, and they do not conflict.
 - **The agent points back the same way:** `mark` and `show` take `--element` or `--origin` besides a line.
 
 ## In the page
+### The comment stays as it is (2026-12-16)
+- **Commenting is Markdown's, reused whole:** the popup with its free text and dictation, labels, threads and the send row work on the HTML page as they do today. What differs is what a comment points at and which labels it offers (see *Labels*).
+- **Visual annotations are new targets, not a new kind of comment:** a pick, a point, a set, an arrow or a region opens the same popup, so whatever you draw you can still say in your own words.
+- **They come in beside text selection, never in its place:** selecting and typing work as on the Markdown page, and a plain drag still selects text. The visual gestures sit on keys of their own or behind a mode you switch on and off — which, to settle on the running page; their keys rebind from the hotkeys table like any other.
+- **Alternatives may grow beside it** — a one-click label, a drawing that needs no words — without taking the free text away.
+
 ### Pointing
 - **Select text,** as on the Markdown page: a quote, anchored to its element, for the wording — a static page is mostly text.
 - **Pick a box:** Alt+click picks the innermost element.
@@ -60,8 +143,8 @@ For HTML both are needed, and they do not conflict.
 - **Sets of places (round 4).** Shift+Alt+click collects picks and points into one annotation, in one of two modalities chosen in the popup:
   - **a group,** unordered — "these three: the same padding";
   - **a sequence,** numbered and chained on the page — "this reading order", "tab through them like this".
-- **An arrow is a sequence of two.** Drag from one place to another, as on a screenshot, or pick the subject and arm 🎯 in the popup so the next pick is the target; both give the same two-item sequence.
-- **Regions:** drag a rectangle over an area — "this whole band is too dense".
+- **An arrow is a sequence of two.** Drag from one place to another, as on a screenshot — with its key held or the mode on, since a plain drag selects text — or pick the subject and arm 🎯 in the popup so the next pick is the target; both give the same two-item sequence.
+- **Regions:** drag a rectangle over an area, the same way — "this whole band is too dense".
 - **Several in one annotation,** numbered on the page and in the comment ("1 → 2, and tighten region A"); hovering one says what it links. A `move` label makes the common case one click.
 - **A drag moves annotations, never the document.** The page never edits the file; whether the agent acts at once — Send now — or later is the skill's and your instructions' business.
 
@@ -128,8 +211,8 @@ Point at an existing rendered page — any app, any stack — and get a mock as 
 5. **Screenshots and images:** the debugging port from the first launch; a screenshot with each annotation; `edit-md html screenshot`.
 6. **The mock skill:** from a running page to a faithful mock, with origin ids. Carrying it back is left to the agent.
 
-## Open questions
-- Assets: serve the document's folder, scoped to it, so relative CSS, images and fonts load.
+## Open questions (from the idea)
+- Assets: serve the document's folder, scoped to it, so relative CSS, images and fonts load. → In the fast track, step 2.
 - Change marks: a diff of the source misses a stylesheet change that moved everything. Is a before/after screenshot the real change mark, later?
 - The bridge: how much of the copied document view runs inside the frame, and how small the `postMessage` protocol can stay.
 - The name: `edit-md open layout.html` works as is; a rename can wait until it hurts.
@@ -139,3 +222,4 @@ Point at an existing rendered page — any app, any stack — and get a mock as 
 - **Round 2.** I proposed refactoring Markdown's client first; you refused to put working code at risk. Settled your way: HTML's own page, shared only while unchanged, copied where it differs. Yours: running pages enter as a mock, with origin ids.
 - **Round 3.** Yours: explore and refine; variants as tabs, not a board; the agent's scripts run, the original's never; a drag moves annotations only; two different pages with two sets of settings; HTML's specifics in a channel of their own; screenshots and images with each event.
 - **Round 4.** Shortened and unified. Arrows for Markdown dropped: the Markdown page is not touched. A mock's copy of the original counts as its parent for change marks. Settled: the contract split as proposed, with a single queue; dictation settings shared by both pages; the original page is never opened for review — the agent makes a faithful mock first, by a skill for now; no MVC specifics.
+- **Note, 2026-12-16.** Yours: commenting stays as it is, reused whole. Visual annotations are new targets that open the same popup, on keys of their own or behind a mode, beside text selection; alternatives may grow next to the free text, never in its place.

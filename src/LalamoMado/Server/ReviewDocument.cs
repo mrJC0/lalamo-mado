@@ -10,15 +10,22 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
 {
     const int MaxQuote = 160;
 
+    readonly IDocumentFormat format = IDocumentFormat.For(path);
+
     public string DocId { get; } = docId;
     public string Path { get; } = path;
+    /// <summary>One of <see cref="DocumentFormats"/>, by the file's extension.</summary>
+    public string Format => format.Name;
     public int Round { get; private set; } = 1;
     public string Html { get; private set; } = "";
     public string Hash { get; private set; } = "";
     /// <summary>When the file shown was last written, so a tab left open can tell an older version from the latest.</summary>
     public DateTimeOffset SavedAt { get; private set; }
-    public SourceMap SourceMap { get; private set; } = new("");
     public BlockChange[] Changes { get; private set; } = [];
+
+    // Marks, shown places, 📋, sealed words and ↶ are Markdown's alone for now: an HTML document is refused before it gets here (plan 31).
+    SourceMap SourceMap => format is MarkdownFormat markdown ? markdown.Map : throw new InvalidOperationException($"{Path} is not Markdown.");
+
     public bool Submitted { get; set; }
     public bool AbortRaised { get; set; }
     public LabelList? SessionLabels { get; set; }
@@ -57,12 +64,11 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
     {
         source = File.ReadAllText(Path);
         SavedAt = File.GetLastWriteTimeUtc(Path);
-        SourceMap = new SourceMap(source);
-        Html = MarkdownRendering.ToAnnotatableHtml(source);
+        Html = format.Read(source);
         Hash = HashOf(source);
         lastSeenSource ??= lastSeen.Read(Path);
         diffBase = againstSameBase ? diffBase : lastSeenSource;
-        Changes = diffBase is null ? [] : BlockDiff.Between(diffBase, source);
+        Changes = diffBase is null ? [] : format.ChangesSince(diffBase);
         lock (marksGate)
             foreach (var marks in markSets)
             {
@@ -134,7 +140,8 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
         Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Marks, DateTimeOffset.Now, Set: marks.Name, Marks: marks.Placed));
 
     /// <summary>The page loads the current version, so that is what the next <see cref="Load"/> diffs against — in any round, and in a later session.</summary>
-    public DocumentView ServeView(string instance, string? serveFolder)
+    /// <param name="frameOrigin">Where an HTML page's frame loads from, <c>http://localhost:{port}</c>.</param>
+    public DocumentView ServeView(string instance, string? serveFolder, string? frameOrigin = null)
     {
         if (lastSeenSource != source)
         {
@@ -142,8 +149,9 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
             lastSeen.Write(Path, source);
         }
         var (repoIcon, repoColor) = RepoIdentity.Of(Path);
+        var frameUrl = Format == DocumentFormats.Html && frameOrigin is not null ? $"{frameOrigin}/html/{DocId}/" : null;
         return new DocumentView(DocId, Path, System.IO.Path.GetFileName(Path), Html, Hash, instance, Submitted, Changes, SavedAt, BuildChannel.Current.Name, BuildChannel.Commit,
-            PathsInText.Find(source, Path, serveFolder), repoIcon, repoColor);
+            PathsInText.Find(source, Path, serveFolder), repoIcon, repoColor, Format, frameUrl);
     }
 
     /// <summary>A line or a quote is placed in the source here; a heading, a mark or a thread the page finds itself.</summary>
@@ -213,8 +221,15 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
     /// <summary>🔏: the server writes the sealed block, so no AI stands between the reviewer's words and the file (plan 29).</summary>
     public SealedNotice Seal(SealRequest request, SealLedger ledger)
     {
+        RefuseSealsOnHtml();
         lock (WriteGate)
             return SealUnderGate(request, ledger);
+    }
+
+    void RefuseSealsOnHtml()
+    {
+        if (Format == DocumentFormats.Html)
+            throw new SealRefusal("Sealed words are not for HTML pages yet.");
     }
 
     SealedNotice SealUnderGate(SealRequest request, SealLedger ledger)
@@ -254,6 +269,7 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
     /// <summary>🗑: the reviewer's own sealed words taken out of the file by the server; the ledger keeps their last version.</summary>
     public SealedNotice Unseal(UnsealRequest request, SealLedger ledger)
     {
+        RefuseSealsOnHtml();
         lock (WriteGate)
             return UnsealUnderGate(request, ledger);
     }
@@ -261,6 +277,7 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
     /// <summary>↶ on a block changed since it was sealed: its words put back from the ledger, with no AI in the path.</summary>
     public SealedNotice Restore(RestoreRequest request, SealLedger ledger)
     {
+        RefuseSealsOnHtml();
         lock (WriteGate)
         {
             if (request.Hash != Hash || FileChangedOnDisk())
@@ -379,13 +396,13 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
         var several = annotation.Labels is { Length: > 1 } labels ? labels : null;
         var (quote, fullLength) = Abbreviated(anchor?.Quote is { } selected ? LineBreakRuns().Replace(selected, "\n") : null);
         if (anchor is not { SrcStart: int blockStart, SrcEnd: int blockEnd })
-            return new(annotation.Id, label, annotation.Text, annotation.Scope, quote, null, null, null, null, fullLength, several, annotation.MarkId, annotation.MarkSet, spoken.Dictated, spoken.Parts, spoken.Maybe, Skills: annotation.Skills, LocalTranscript: annotation.LocalTranscript);
+            return new(annotation.Id, label, annotation.Text, annotation.Scope, quote, null, null, null, null, fullLength, several, annotation.MarkId, annotation.MarkSet, spoken.Dictated, spoken.Parts, spoken.Maybe, Skills: annotation.Skills, LocalTranscript: annotation.LocalTranscript,
+                Html: format.TargetOf(null, annotation.Html));
 
-        var location = annotation.Scope == AnnotationScopes.Block
-            ? SourceMap.LocateBlock(blockStart, blockEnd)
-            : SourceMap.Locate(new TextQuote(anchor.Quote, anchor.Prefix, anchor.Suffix, blockStart, blockEnd));
+        var location = format.Locate(anchor, blockStart, blockEnd, picked: annotation.Scope == AnnotationScopes.Block);
         return new(annotation.Id, label, annotation.Text, annotation.Scope, quote,
-            location.Lines, location.SourceStart, location.SourceEnd, location.Exact, fullLength, several, annotation.MarkId, annotation.MarkSet, spoken.Dictated, spoken.Parts, spoken.Maybe, Skills: annotation.Skills, LocalTranscript: annotation.LocalTranscript);
+            location.Lines, location.SourceStart, location.SourceEnd, location.Exact, fullLength, several, annotation.MarkId, annotation.MarkSet, spoken.Dictated, spoken.Parts, spoken.Maybe, Skills: annotation.Skills, LocalTranscript: annotation.LocalTranscript,
+            Html: format.TargetOf(blockStart, annotation.Html));
     }
 
     static (string? Quote, int? FullLength) Abbreviated(string? quote) =>

@@ -1,0 +1,12 @@
+/* The HTML review page (plan 31), after app.css: the reviewed page in a frame filling the middle column; no left pane yet. */
+.html-review #layout { grid-template-columns: minmax(0, 1fr) var(--side-width); }
+.html-review #page { padding: 0; height: calc(100vh - var(--bar-height)); }
+/* A page with no background of its own shows white, as in a tab of its own, whatever the review's theme. */
+#frame { display: block; width: 100%; height: 100%; border: 0; background: #ffffff; }
+.load-error { margin: 24px; color: var(--bad); }
+/* None of HTML's own labels opens edit-md's configuration, so the Expert section would show only its note. */
+.setting-expert:not(:has([data-ask]:not([hidden]))) { display: none; }
+
+@media (max-width: 860px) {
+  .html-review #page { padding: 0; height: 70vh; }
+}

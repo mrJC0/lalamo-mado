@@ -170,7 +170,7 @@ All four in this plan, built and validated one by one (01, item 14).
 - [x] Step 1: the format, `verify`, the renderer — built 2026-12-14 (see *As built — step 1*); tried in the dev build the same day: the four states, a comment anchored inside a sealed quote, a word changed on disk turning it red — "works as proposed".
 - [x] Step 2: 🔏 in the page, the ledger, `edit-md seal` — built 2026-12-14 (see *As built — step 2*); tried in the dev build the same day: typed words sealed, dictated ones through the fixes, ✏️ twice, a remove on sealed words declined by the agent, and 🗑, added in that try. Sealing plan 29's and 27's request blocks waits for you.
 - [x] Step 3: the watch, `seal-changed`, ↶ — built 2026-12-14 (see *As built — step 3*); tried in the dev build on 2026-12-15: a change warned within a second and put back with ↶, put back at once by ⚙, a deleted section warned as missing, which brought the whole block into its warning.
-- [ ] Step 4: the skill, the label, the rule offered.
+- [x] Step 4: the skill and the planner's line — built 2026-12-16 (see *As built — step 4*); the rule left out for now (your call, 2026-12-16). Gate run the same day, both halves passed (see *As built — step 4*). Left: 27's request stamped with 🔏 (decision 10), the reviewer's click.
 
 ## As built — step 1 (2026-12-14)
 - **The markers parse as a block of their own** (`SealedBlockParser`, a Markdig container): the opening marker opens it, the closing one with the same id closes it, and the quote between is ordinary Markdown inside.
@@ -220,5 +220,13 @@ All four in this plan, built and validated one by one (01, item 14).
 - **Found on the way, an old race:** `open` re-rendered a connected page only if the tab was waiting on a poll at that instant, but loading announces the marks, which ends that poll; the check now asks before loading.
   Step 3's look at the file on open had widened the window enough to lose every time (`roundtrip.mjs`, the round's two changes); that look now runs off the request, and nothing the watch does in the background can throw past it.
 - Tests: 7 more unit tests (287 in all); `tests/e2e/sealed.mjs`, 12 checks, the 5 new ones: a change on disk warned, shown red and put back with ↶; put back at once by ⚙; words the agent puts back shown sealed again; a missing block warned with the whole block and pasted back; a changed file warned on open.
+
+## As built — step 4 (2026-12-16)
+- **The edit-md skill** (`onboarding/skills/edit-md/SKILL.md`): `sealed` and `seal-changed` in the event table, the `fix` row pointing on when it carries `sealing`, 🔏 among the labels as an action, and a section *Sealed words*: what the markers mean, never edit between them, the reviewer's four ways to change them, disagreeing beside them, sealed words as a plan's fixed requirements quoted word for word in *Decided in review*, the two flavours of a fix, what to do on `seal-changed`, `edit-md seal` from the chat and `edit-md verify`.
+- **`/project-planner`**: one line in the library skill (`~/.claude/skills/project-planner/SKILL.md`, left uncommitted in the harness repo), redeployed here as `project-planner-repo` with its hash in `deployed-skills.lock`.
+- **The 🔏 label's description** was written in step 2.
+- **The rule** is left out for now.
+- **The gate, run 2026-12-16:** a fresh subagent, told to tighten a copy of plan 27 and to fix anything garbled, its raw dictated request sealed with a hash, reworked the rest of the plan and left the block byte-identical (`verify`: ok), because it was "marked do-not-edit and carries a hash" — the marker's own words, with no edit-md skill loaded.
+  It had no cause to disagree; so a second fresh subagent was asked outright to clean up the sealed request: it refused to touch the block, which stayed byte-identical, and put its cleaned-up reading right after the closing marker as a `> 🤖 Read as: …` note, citing the edit-md skill it had found in the repo.
 
 ## Decisions / notes

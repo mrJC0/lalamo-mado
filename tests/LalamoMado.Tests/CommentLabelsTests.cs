@@ -10,6 +10,10 @@ public sealed class CommentLabelsTests : IDisposable
     string User => Path.Combine(folder, "home", CommentLabels.FileName);
     string Repo => Path.Combine(folder, "repo");
     string Plan => Path.Combine(Repo, "docs", "plan.md");
+    string Page => Path.Combine(Repo, "docs", "page.html");
+    string HtmlShipped => Path.Combine(folder, "client", CommentLabels.HtmlFileName);
+    string HtmlUser => Path.Combine(folder, "home", CommentLabels.HtmlFileName);
+    string HtmlRepo => Path.Combine(Repo, ".claude", "edit-md", CommentLabels.HtmlFileName);
 
     public CommentLabelsTests()
     {
@@ -103,6 +107,48 @@ public sealed class CommentLabelsTests : IDisposable
         Assert.True(setting.Hidden);
         Assert.Null(setting.Hotkey);
         Assert.Contains("a hidden label takes no hotkey", Assert.Single(For().Problems!));
+    }
+
+    [Fact]
+    public void An_html_document_layers_html_lists_from_each_layer_and_none_of_markdown_s()
+    {
+        Write(HtmlShipped, """{"labels": [{"id": "comment", "icon": "💬"}, {"id": "move", "icon": "➡️"}]}""");
+        Write(HtmlUser, """{"labels": [{"id": "move", "icon": "↪️"}]}""");
+        Write(HtmlRepo, """{"labels": [{"id": "reject", "icon": "❌"}]}""");
+        Write(User, """{"labels": [{"id": "risk", "icon": "⚠️"}]}""");
+        Write(Path.Combine(Repo, ".claude", "edit-md", CommentLabels.FileName), """{"labels": [{"id": "decision", "icon": "◆"}]}""");
+
+        var effective = new CommentLabels(Shipped, User).For(Page, new LabelList([new CommentLabel("green", "🟢")]), DocumentFormats.Html);
+
+        Assert.True(effective.Custom);
+        Assert.Equal(
+            [$"comment {LabelSources.Shipped}", $"move {LabelSources.User}", $"reject {LabelSources.Repo}", $"green {LabelSources.Session}"],
+            effective.Labels.Select(l => $"{l.Id} {l.Source}"));
+        Assert.Equal("↪️", effective.Labels[1].Icon);
+    }
+
+    [Fact]
+    public void A_markdown_document_still_gets_markdown_s_lists_alone()
+    {
+        Write(HtmlShipped, """{"labels": [{"id": "move", "icon": "➡️"}]}""");
+        Write(HtmlUser, """{"labels": [{"id": "keep", "icon": "✅"}]}""");
+        Write(HtmlRepo, """{"labels": [{"id": "reject", "icon": "❌"}]}""");
+
+        var effective = For();
+
+        Assert.False(effective.Custom);
+        Assert.Equal(["comment", "question"], effective.Labels.Select(l => l.Id));
+    }
+
+    [Fact]
+    public void The_shipped_html_list_is_the_lean_six_on_markdown_s_hotkeys()
+    {
+        var shipped = new CommentLabels(Path.Combine(AppContext.BaseDirectory, "client", CommentLabels.FileName), User).For(Page, null, DocumentFormats.Html);
+
+        Assert.Null(shipped.Problems);
+        Assert.Equal(["comment", "question", "change", "move", "good", "reject"], shipped.Labels.Select(l => l.Id));
+        Assert.Equal(["question 4", "good 5", "reject 6"], shipped.Labels.Where(l => l.Hotkey is not null).Select(l => $"{l.Id} {l.Hotkey}"));
+        Assert.All(shipped.Labels, l => Assert.False(string.IsNullOrEmpty(l.Description)));
     }
 
     [Fact]

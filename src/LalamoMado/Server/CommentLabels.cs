@@ -43,10 +43,12 @@ public static class LabelSources
 /// <summary>
 /// Labels are a contract between the reviewer and the agent. Lists layer from the least to the most specific — shipped, user, repo, session —
 /// each extending the ones below it, an entry with the same id overriding. Files are re-read on every request, so an edit shows on the next load.
+/// An HTML document (plan 31) has lists of its own, layered the same way from <see cref="HtmlFileName"/> beside each of Markdown's files.
 /// </summary>
 public sealed class CommentLabels(string shippedPath, string userPath)
 {
     public const string FileName = "comment_labels.json";
+    public const string HtmlFileName = "html_comment_labels.json";
 
     public static string DefaultUserPath =>
         Environment.GetEnvironmentVariable("EDIT_MD_USER_LABELS") is { Length: > 0 } custom ? custom : Path.Combine(BuildChannel.Current.UserFilesDirectory, FileName);
@@ -56,12 +58,13 @@ public sealed class CommentLabels(string shippedPath, string userPath)
             ? configured
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
 
-    public EffectiveLabels For(string documentPath, LabelList? session)
+    /// <param name="format">A <see cref="DocumentFormats"/> value: <see cref="DocumentFormats.Html"/> reads HTML's own lists; anything else, Markdown's.</param>
+    public EffectiveLabels For(string documentPath, LabelList? session, string format = DocumentFormats.Markdown)
     {
         var problems = new List<string>();
         var merged = new List<CommentLabel>();
         var custom = false;
-        foreach (var (source, list) in Layers(documentPath, session, problems))
+        foreach (var (source, list) in Layers(documentPath, session, format == DocumentFormats.Html, problems))
         {
             if (list is null)
                 continue;
@@ -108,14 +111,17 @@ public sealed class CommentLabels(string shippedPath, string userPath)
         : list.Labels.Any(label => string.IsNullOrWhiteSpace(label.Id) || string.IsNullOrWhiteSpace(label.Icon)) ? "Every label needs an id and an icon."
         : null;
 
-    IEnumerable<(string Source, LabelList? List)> Layers(string documentPath, LabelList? session, List<string> problems)
+    IEnumerable<(string Source, LabelList? List)> Layers(string documentPath, LabelList? session, bool isHtml, List<string> problems)
     {
-        yield return (LabelSources.Shipped, Read(shippedPath, problems));
-        yield return (LabelSources.User, Read(userPath, problems));
+        yield return (LabelSources.Shipped, Read(isHtml ? HtmlBeside(shippedPath) : shippedPath, problems));
+        yield return (LabelSources.User, Read(isHtml ? HtmlBeside(userPath) : userPath, problems));
         if (GitRoot.Of(documentPath) is { } root)
-            yield return (LabelSources.Repo, Read(Path.Combine(root, ".claude", "edit-md", FileName), problems));
+            yield return (LabelSources.Repo, Read(Path.Combine(root, ".claude", "edit-md", isHtml ? HtmlFileName : FileName), problems));
         yield return (LabelSources.Session, session);
     }
+
+    // Beside the Markdown file rather than renamed from it: the user's file can be any path EDIT_MD_USER_LABELS names.
+    static string HtmlBeside(string markdownPath) => Path.Combine(Path.GetDirectoryName(markdownPath) ?? "", HtmlFileName);
 
     static LabelList? Read(string path, List<string> problems)
     {
