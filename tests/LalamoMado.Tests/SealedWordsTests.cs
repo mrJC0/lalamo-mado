@@ -157,6 +157,20 @@ public sealed class SealedWordsTests
     }
 
     [Fact]
+    public void A_block_as_it_stands_or_written_afresh_from_the_ledger_checks_ok_when_put_back()
+    {
+        var sealedOnce = SealedWords.SealNew(Plan, null, "Keep it short.", SealFlavours.Exact, Dictated);
+        var block = SealedWords.BlockOf(sealedOnce.Source, "s1")!;
+
+        Assert.StartsWith("<!-- 🔏 sealed s1 exact", block);
+        Assert.EndsWith("> Keep it short.\n<!-- /sealed s1 -->", block);
+        Assert.Equal(sealedOnce.Source, Plan + "\n" + block + "\n");
+        var afresh = SealedWords.BlockFrom("s1", "Keep it short.", SealFlavours.Exact, new DateOnly(2026, 12, 14));
+        Assert.Equal(SealedBlocks.Ok, SealedWords.Find(Plan + "\n" + afresh + "\n").Single().State);
+        Assert.Null(SealedWords.BlockOf(Plan, "s1"));
+    }
+
+    [Fact]
     public void A_new_block_never_takes_an_id_the_ledger_holds()
     {
         Assert.Equal("s3", SealedWords.SealNew(Plan, null, "Again.", SealFlavours.Exact, Dictated, idsTaken: ["s1", "s2", "h1"]).Id);

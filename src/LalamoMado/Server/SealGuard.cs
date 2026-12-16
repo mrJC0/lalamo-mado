@@ -93,9 +93,14 @@ public sealed class SealGuard : IDisposable
                     return;
                 var changes = SealedWords.Changes(Baseline(document), text)
                     .Where(change => watch.Warned.TryAdd($"{change.Id}\n{change.After ?? "(missing)"}", 0))
+                    .Select(change => change.Change == SealChangeKinds.Missing ? change with { Block = MissingBlock(document, change.Id) } : change)
                     .ToArray();
                 if (changes.Length == 0)
+                {
+                    if (!opening)
+                        ShowSealsBack(document, watch, text);
                     return;
+                }
                 var restoring = preferences.View(document.Path).Effective(OnBrokenKey).Value?.GetValue<string>() == "restore";
                 changes = [.. changes.Select(change => restoring && change.Change == SealChangeKinds.Changed && LastWords(document, change.Id) is { } sealedWords
                     ? Restore(document, change, sealedWords)
@@ -123,6 +128,31 @@ public sealed class SealGuard : IDisposable
                 baseline.Remove(id);
         return baseline;
     }
+
+    /// <summary>
+    /// Nothing differs from what was sealed, yet the page shows a block missing or changed: it was put back, by the agent as the warning asks, or by hand.
+    /// The page re-renders, and the block warns again should it change again.
+    /// </summary>
+    void ShowSealsBack(ReviewDocument document, Watch watch, string text)
+    {
+        var shownIntact = SealedWords.IntactWords(document.Source);
+        var known = Baseline(document);
+        var back = SealedWords.IntactWords(text).Keys.Where(id => known.ContainsKey(id) && !shownIntact.ContainsKey(id)).ToArray();
+        if (back.Length == 0)
+            return;
+        foreach (var warned in watch.Warned.Keys.Where(key => back.Any(id => key.StartsWith(id + "\n", StringComparison.Ordinal))))
+            watch.Warned.TryRemove(warned, out _);
+        document.Load();
+        document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Reload, DateTimeOffset.Now));
+        document.Inbox.Append(seq => new InboxMessage(seq, InboxKinds.Notice, DateTimeOffset.Now, Text: $"🔏 {string.Join(", ", back)} back as sealed."));
+    }
+
+    /// <summary>As the page last showed it, else written afresh from the ledger, as a file changed while no review had it open was never shown.</summary>
+    string? MissingBlock(ReviewDocument document, string id) =>
+        SealedWords.BlockOf(document.Source, id)
+        ?? (ledger.All(document.Path).GetValueOrDefault(id) is [.., { Way: not SealWays.Deleted } last]
+            ? SealedWords.BlockFrom(id, last.Words, last.Flavour, DateOnly.FromDateTime(last.At.LocalDateTime))
+            : null);
 
     (string Words, string Flavour)? LastWords(ReviewDocument document, string id) =>
         ledger.All(document.Path).GetValueOrDefault(id) is [.., { Way: not SealWays.Deleted } last] ? (last.Words, last.Flavour) : null;
@@ -155,7 +185,7 @@ public sealed class SealGuard : IDisposable
             SealChanges = changes,
             Hint = changes.All(change => change.Restored == true)
                 ? $"sealed words {ids} were changed on disk and the server put them back as sealed: if you changed them, comment beside them instead; no reply; then re-arm `wait`"
-                : $"sealed words {ids} changed or went missing on disk: if you did it, put the words back exactly as `before` and comment beside them instead; if you did not, the reviewer did, and that is fine; no reply; then re-arm `wait`",
+                : $"sealed words {ids} changed or went missing on disk: if you did it, put the words back exactly as `before`, or a missing block back where it stood exactly as `block`, and comment beside them instead; if you did not, the reviewer did, and that is fine; no reply; then re-arm `wait`",
         });
     }
 

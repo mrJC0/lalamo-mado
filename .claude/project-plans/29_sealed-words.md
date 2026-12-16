@@ -169,7 +169,7 @@ All four in this plan, built and validated one by one (01, item 14).
 ## Tasks
 - [x] Step 1: the format, `verify`, the renderer — built 2026-12-14 (see *As built — step 1*); tried in the dev build the same day: the four states, a comment anchored inside a sealed quote, a word changed on disk turning it red — "works as proposed".
 - [x] Step 2: 🔏 in the page, the ledger, `edit-md seal` — built 2026-12-14 (see *As built — step 2*); tried in the dev build the same day: typed words sealed, dictated ones through the fixes, ✏️ twice, a remove on sealed words declined by the agent, and 🗑, added in that try. Sealing plan 29's and 27's request blocks waits for you.
-- [x] Step 3: the watch, `seal-changed`, ↶ — built 2026-12-14 (see *As built — step 3*); waiting on your try in the dev build.
+- [x] Step 3: the watch, `seal-changed`, ↶ — built 2026-12-14 (see *As built — step 3*); tried in the dev build on 2026-12-15: a change warned within a second and put back with ↶, put back at once by ⚙, a deleted section warned as missing, which brought the whole block into its warning.
 - [ ] Step 4: the skill, the label, the rule offered.
 
 ## As built — step 1 (2026-12-14)
@@ -212,11 +212,13 @@ All four in this plan, built and validated one by one (01, item 14).
   One warning per block and wording, however often the file is saved in that state.
 - **The page** re-renders itself on such a change (and only on one, as an agent's other edits still wait for ↻); the block turns red, the words as sealed show beside it, drawn by CSS, and **↶ put back** writes them back from the ledger.
   A notice line says what happened, a missing block included, as that one has nowhere in the page to turn red.
+- **A block gone missing** (asked for in the step 3 try, 2026-12-15): its warning carries `block`, the whole of it as it stood, markers and hash included, from the page's last version or written afresh from the ledger; pasted back where it stood, it checks ok.
+- **Put back by anyone but the page** — the agent following the warning, or a paste — the page re-renders and says which blocks are back as sealed; the block warns again should it change again.
 - **⚙ `seal.onBroken`**, *Comments*: *Offer ↶* by default, or *Put them back at once*, after which the agent is told the words were restored.
 - **On every `open`** the file is checked against the ledger, so a change made while no review had it open warns then.
 - **A separate run's edits** (plan 10) that would change or drop sealed words are refused, all or none, before anything is written; moving a block passes.
 - **Found on the way, an old race:** `open` re-rendered a connected page only if the tab was waiting on a poll at that instant, but loading announces the marks, which ends that poll; the check now asks before loading.
   Step 3's look at the file on open had widened the window enough to lose every time (`roundtrip.mjs`, the round's two changes); that look now runs off the request, and nothing the watch does in the background can throw past it.
-- Tests: 6 more unit tests (286 in all); `tests/e2e/sealed.mjs`, 11 checks, the 4 new ones: a change on disk warned, shown red and put back with ↶; put back at once by ⚙; a missing block; a changed file warned on open.
+- Tests: 7 more unit tests (287 in all); `tests/e2e/sealed.mjs`, 12 checks, the 5 new ones: a change on disk warned, shown red and put back with ↶; put back at once by ⚙; words the agent puts back shown sealed again; a missing block warned with the whole block and pasted back; a changed file warned on open.
 
 ## Decisions / notes

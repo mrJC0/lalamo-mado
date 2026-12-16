@@ -298,9 +298,22 @@ try {
 
   event = waitForEvent(docId);
   await sleep(300);
+  writeFileSync(md, source().replace(sealedS1, "> Keep it nowhere."));
+  assert.equal((await event).sealChanges[0].after, "Keep it nowhere.");
+  await page.waitFor(`document.querySelector('.sealed[data-seal="s1"]')?.dataset.state === "broken"`, "red again");
+  writeFileSync(md, source().replace("> Keep it nowhere.", sealedS1));
+  await page.waitFor(`document.querySelector('.sealed[data-seal="s1"]')?.dataset.state === "ok"`, "the agent putting the words back, as the warning asks, turns the block ordinary again");
+  check("words the agent puts back as the warning asks show sealed again, with no ↶");
+
+  event = waitForEvent(docId);
+  await sleep(300);
   writeFileSync(md, source().replace(byHand, ""));
-  assert.deepEqual((await event).sealChanges.map(({ id, change }) => [id, change]), [["h1", "missing"]], "a block gone from the file warns too");
-  check("a sealed block gone missing from the file warns the agent");
+  const missing = (await event).sealChanges;
+  assert.deepEqual(missing.map(({ id, change }) => [id, change]), [["h1", "missing"]], "a block gone from the file warns too");
+  assert.equal(missing[0].block, byHand.trimEnd(), "carrying the whole block as it stood, to be put back exactly");
+  writeFileSync(md, `${source().trimEnd()}\n\n${missing[0].block}\n`);
+  await page.waitFor(`document.querySelector('.sealed[data-seal="h1"]')?.dataset.state === "ok"`, "the block pasted back checks ok");
+  check("a sealed block gone missing warns the agent with the whole block, and pasted back it checks ok");
 
   const elsewhere = join(workDir, "elsewhere.md");
   writeFileSync(elsewhere, `# Elsewhere\n\n<!-- 🔏 sealed e1 exact · the reviewer's own words, dictated 2026-12-09 · do not edit; comment beside it · sha256:${hashOf("> As said.")} -->\n> As said, then changed.\n<!-- /sealed e1 -->\n`);

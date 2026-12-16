@@ -174,6 +174,17 @@ public static partial class SealedWords
     }
 
     /// <summary>The words between a block's markers as the reviewer reads them: no quote prefixes, the lines as written.</summary>
+    /// <summary>A sealed block as it stands in the file, its markers included; null when the file has no such block with both markers.</summary>
+    public static string? BlockOf(string source, string id)
+    {
+        var seal = MarkdownRendering.Parse(source).Descendants<SealedContainer>().FirstOrDefault(candidate => candidate.Id == id && candidate.ClosingLine is not null);
+        return seal is null ? null : source[LineStartAt(source, seal.Span.Start)..LineEndAt(source, seal.Span.End)];
+    }
+
+    /// <summary>A block written afresh from words the ledger kept, for one gone from the file before the server saw it.</summary>
+    public static string BlockFrom(string id, string words, string flavour, DateOnly sealedOn) =>
+        BlockText(id, flavour, Provenance("sealed", sealedOn), words, "\n");
+
     public static string WordsOf(string source, string id) =>
         MarkdownRendering.Parse(source).Descendants<SealedContainer>().FirstOrDefault(seal => seal.Id == id && seal.ClosingLine is not null) is { } seal
             ? WordsOf(source, seal)

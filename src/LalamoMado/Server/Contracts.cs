@@ -314,7 +314,8 @@ public static class SealChangeKinds
 /// <param name="Before">The words as sealed; null for a block the server never saw intact.</param>
 /// <param name="After">The words now; null when the block went missing or lost its closing marker.</param>
 /// <param name="Restored">⚙ <c>seal.onBroken</c> put the words back at once.</param>
-public sealed record SealChange(string Id, string? Lines, string Change, string? Before, string? After, bool? Restored = null);
+/// <param name="Block">For a block gone missing: the whole of it as it stood, markers and hash included, so it can be put back exactly.</param>
+public sealed record SealChange(string Id, string? Lines, string Change, string? Before, string? After, bool? Restored = null, string? Block = null);
 
 /// <summary>A sealed block in the file as the page shows it: its words now, for ✏️, and every version the ledger kept, for the hover.</summary>
 /// <param name="Words">null while the block has no closing marker.</param>
