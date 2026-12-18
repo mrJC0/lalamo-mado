@@ -11,7 +11,8 @@ public sealed record Opener([property: JsonConverter(typeof(OneOrMany))] string[
 
 /// <param name="Reveal">Shows a file selected in its folder: the document's own path, and a file that would run if opened.</param>
 /// <param name="Extensions">A program per extension, as <c>.log</c>, in place of the system's default app.</param>
-public sealed record OpenerConfig(Opener? Folder = null, Opener? Reveal = null, Dictionary<string, Opener>? Extensions = null);
+/// <param name="Workspace">Opens the top bar's leading folder, the repo or the session's folder, in place of VS Code or the file manager.</param>
+public sealed record OpenerConfig(Opener? Folder = null, Opener? Reveal = null, Dictionary<string, Opener>? Extensions = null, Opener? Workspace = null);
 
 public static class OpenWays
 {
@@ -20,6 +21,7 @@ public static class OpenWays
     public const string Reveal = "reveal";
     public const string Program = "program";
     public const string Default = "default";
+    public const string Workspace = "workspace";
 }
 
 /// <param name="Opener">The program, found on this PC, for every way but a review and the system default.</param>
@@ -34,7 +36,9 @@ public sealed class OpenRefusal(string message) : Exception(message);
 /// Configs layer like the labels — shipped, user, repo — the more specific winning per key; the files are re-read on every open.
 /// </summary>
 /// <param name="sessionFolder">The folder <c>serve</c> started in, the session's VS Code workspace, for <c>{sessionFolder}</c>.</param>
-public sealed class Openers(string userPath, Action<string, string>? start = null, Action<string>? openWithSystemDefault = null, string? sessionFolder = null)
+/// <param name="vsCode">Where VS Code may be, the first found winning; <paramref name="vsCodeStorage"/> where it records the folders it opened.</param>
+public sealed class Openers(string userPath, Action<string, string>? start = null, Action<string>? openWithSystemDefault = null, string? sessionFolder = null,
+    string[]? vsCode = null, string? vsCodeStorage = null)
 {
     public const string FileName = "openers.json";
 
@@ -48,6 +52,8 @@ public sealed class Openers(string userPath, Action<string, string>? start = nul
     static readonly Regex ShortName = new(@"[\\/][^\\/]{1,6}~\d+(\.[^\\/]{0,3})?([\\/]|$)");
     static readonly Regex LineAnchor = new(@"^L(?<line>\d+)(?:C(?<column>\d+))?(?:-L\d+)?$");
     static readonly Regex LineSuffix = new(@"^(?<path>.+?)(?::(?<line>\d+)(?::(?<column>\d+))?|#L(?<line>\d+)(?:C(?<column>\d+))?(?:-L\d+)?)?$");
+
+    static readonly string[] DefaultVsCode = ["code", @"%LOCALAPPDATA%\Programs\Microsoft VS Code\bin\code.cmd"];
 
     static OpenerConfig Shipped =>
         OperatingSystem.IsWindows() ? new(new(["explorer.exe"], "\"{path}\""), new(["explorer.exe"], "/select,\"{path}\""))
@@ -63,7 +69,7 @@ public sealed class Openers(string userPath, Action<string, string>? start = nul
         {
             if (layer is null)
                 continue;
-            merged = merged with { Folder = layer.Folder ?? merged.Folder, Reveal = layer.Reveal ?? merged.Reveal };
+            merged = merged with { Folder = layer.Folder ?? merged.Folder, Reveal = layer.Reveal ?? merged.Reveal, Workspace = layer.Workspace ?? merged.Workspace };
             foreach (var (extension, opener) in layer.Extensions ?? [])
                 extensions[extension.StartsWith('.') ? extension : $".{extension}"] = opener;
         }
@@ -78,6 +84,28 @@ public sealed class Openers(string userPath, Action<string, string>? start = nul
             return Pick(documentPath, documentPath, null, null, reveal: true, problems);
         var (path, line, column) = Resolve(documentPath, target);
         return ChooseFile(documentPath, path, line, column, reveal, problems);
+    }
+
+    /// <summary>The top bar's file name (plan 34): the document in the program its extension names, else in VS Code in the session's window, else in the system's default app.</summary>
+    public OpenChoice ChooseOwnFile(string documentPath, List<string> problems)
+    {
+        var config = For(documentPath, problems);
+        if (config.Extensions!.TryGetValue(Path.GetExtension(documentPath), out var configured) && Found(configured, problems) is { } program)
+            return new(OpenWays.Program, documentPath, program);
+        if (ProgramLookup.First(vsCode ?? DefaultVsCode) is { } code)
+            return new(OpenWays.Program, documentPath, new([code], "\"{sessionFolder}\" -g \"{path}\""));
+        return new(OpenWays.Default, documentPath, null);
+    }
+
+    /// <summary>The top bar's leading folder (plan 34): the <c>workspace</c> entry's program, else VS Code for a folder it has opened before, which brings its window up, else the file manager.</summary>
+    public OpenChoice ChooseWorkspace(string documentPath, string folder, List<string> problems)
+    {
+        var config = For(documentPath, problems);
+        if (Found(config.Workspace, problems) is { } configured)
+            return new(OpenWays.Workspace, folder, configured);
+        if (VsCodeWorkspaces.Knows(folder, vsCodeStorage) && ProgramLookup.First(vsCode ?? DefaultVsCode) is { } code)
+            return new(OpenWays.Workspace, folder, new([code], "\"{path}\""));
+        return new(OpenWays.Folder, folder, Found(config.Folder, problems) ?? Shipped.Folder);
     }
 
     /// <param name="reveal">Shows a file selected in its folder instead of opening it.</param>

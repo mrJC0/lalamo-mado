@@ -207,7 +207,15 @@ public sealed record OpenedTarget(string Path, string Way, string From, string? 
 
 /// <param name="Target">A link as the document writes it; null for the document's own path in the top bar.</param>
 /// <param name="Reveal">Ctrl+click or Shift+click: the file shown selected in its folder instead of opened.</param>
-public sealed record OpenPathRequest(string? Target, string? LinkText = null, bool Reveal = false);
+/// <param name="Bar">The top bar's part clicked, one of <see cref="BarParts"/>; null for a link, or with no <paramref name="Target"/> the document shown in its folder.</param>
+public sealed record OpenPathRequest(string? Target, string? LinkText = null, bool Reveal = false, string? Bar = null);
+
+public static class BarParts
+{
+    public const string Name = "name";
+    public const string Folder = "folder";
+    public const string Root = "root";
+}
 
 /// <param name="AlreadyOpen">An <c>.md</c> already open in a tab: the page says so, as no server can bring a tab forward.</param>
 /// <param name="Problems">Config files that could not be read; the shipped rules applied in their place.</param>
@@ -284,7 +292,7 @@ public sealed record OpenResult(string DocId, string Url, string Path, bool Reop
 /// <param name="Format">One of <see cref="DocumentFormats"/>.</param>
 /// <param name="FrameUrl">An HTML page's stamped copy, on the frame's own origin (<c>http://localhost:{port}/html/{docId}/</c>); null for Markdown.</param>
 public sealed record DocumentView(string DocId, string Path, string FileName, string Html, string Hash, string Instance, bool Submitted, BlockChange[] Changes, DateTimeOffset SavedAt, string Channel, string? Commit, PathInText[] Paths,
-    string? RepoIcon = null, string? RepoColor = null, string Format = DocumentFormats.Markdown, string? FrameUrl = null);
+    string? RepoIcon = null, string? RepoColor = null, string Format = DocumentFormats.Markdown, string? FrameUrl = null, DocumentPlace? Place = null);
 
 public sealed record DocumentStatus(string DocId, int Round, string Path, string Url, bool BrowserConnected, bool Submitted, int PendingEvents, bool Listening);
 

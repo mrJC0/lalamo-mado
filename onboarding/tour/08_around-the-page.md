@@ -43,7 +43,8 @@ Every step works on [the practice text](#practice-text) at the end of this page.
 - ![see] It opens as a review tab of its own; no agent is in the way.
 - ![click] The file name *06_dictation.md* in the practice text: a path the text only writes opens the same way.
 - ![key] Hold **Ctrl** or **Shift** while you click either one: it shows in its folder instead.
-- ![click] The file name at the top left of the top bar: this page's own file, shown in its folder.
+- ![click] The file name at the top left of the top bar: this page's own file, opened in its program; **📂** beside it shows it in its folder.
+- ![click] The folder before it, the repo's: it opens in VS Code if VS Code has opened it before, else in the file manager.
 
 ### 📂 Find & open
 - ![select] *the picker page* in [the practice text](#practice-text), which names no file.

@@ -39,6 +39,7 @@ Every step works on [the practice text](#practice-text) at the end of this page.
 
 ### Good to know
 - Marks stay across reloads and rounds, following the text as it is edited, until the agent drops them.
+- Many sets in the left pane: Alt+click one's box to see only it, and Alt+click it again for the rest.
 - 🔍 Seek is a label like any other: its instruction tells the agent to answer by highlighting, not in words.
   A label can have the agent do anything you can describe.
 

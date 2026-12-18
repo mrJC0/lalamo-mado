@@ -185,4 +185,69 @@ public sealed class OpenersTests : IDisposable
         Assert.Equal(OpenWays.Default, choice.Way);
         Assert.Contains("no-such-viewer", Assert.Single(problems));
     }
+
+    string Storage => Path.Combine(folder, "workspaceStorage");
+
+    Openers WithVsCode(string[] vsCode) => new(UserConfig, (program, arguments) => started.Add((program, arguments)), openedWithDefault.Add, Repo, vsCode, Storage);
+
+    // As VS Code writes it on Windows: file:///c%3A/Users/..., the drive in lower case and its colon escaped.
+    void RecordWorkspace(string opened)
+    {
+        var uri = new Uri(LongPath.Of(opened)).AbsoluteUri;
+        if (OperatingSystem.IsWindows())
+            uri = $"file:///{char.ToLowerInvariant(uri[8])}%3A{uri[10..]}";
+        Write(Path.Combine(Storage, Guid.NewGuid().ToString("N"), "workspace.json"), $$"""{"folder": "{{uri}}"}""");
+    }
+
+    [Fact]
+    public void VS_Code_knows_a_folder_by_the_record_it_keeps_and_not_one_it_never_opened()
+    {
+        RecordWorkspace(Repo);
+
+        Assert.True(VsCodeWorkspaces.Knows(Repo + Path.DirectorySeparatorChar, Storage));
+        Assert.False(VsCodeWorkspaces.Knows(Path.Combine(Repo, "docs"), Storage));
+        Assert.False(VsCodeWorkspaces.Knows(Repo, Path.Combine(folder, "no-storage")));
+    }
+
+    [Fact]
+    public void The_bars_leading_folder_opens_in_VS_Code_when_it_opened_it_before_else_in_the_file_manager()
+    {
+        var problems = new List<string>();
+        Assert.Equal(OpenWays.Folder, WithVsCode([Viewer]).ChooseWorkspace(Plan, Repo, problems).Way);
+
+        RecordWorkspace(Repo);
+        var choice = WithVsCode([Viewer]).ChooseWorkspace(Plan, Repo, problems);
+        WithVsCode([Viewer]).Launch(choice);
+
+        Assert.Equal(OpenWays.Workspace, choice.Way);
+        Assert.Equal((Viewer, $"\"{Repo}\""), Assert.Single(started));
+        Assert.Equal(OpenWays.Folder, WithVsCode([Path.Combine(folder, "no-code.exe")]).ChooseWorkspace(Plan, Repo, problems).Way);
+    }
+
+    [Fact]
+    public void A_workspace_entry_wins_over_VS_Code()
+    {
+        RecordWorkspace(Repo);
+        var editor = Path.Combine(folder, "tools", "editor.exe");
+        Write(editor, "x");
+        Write(UserConfig, System.Text.Json.JsonSerializer.Serialize(new { workspace = new { program = editor, arguments = "--open \"{path}\"" } }));
+
+        var choice = WithVsCode([Viewer]).ChooseWorkspace(Plan, Repo, []);
+
+        Assert.Equal((OpenWays.Workspace, editor), (choice.Way, choice.Opener!.Program[0]));
+    }
+
+    [Fact]
+    public void The_bars_file_name_opens_in_its_extensions_program_else_VS_Code_in_the_sessions_window_else_its_app()
+    {
+        var withCode = WithVsCode([Viewer]).ChooseOwnFile(Plan, []);
+        WithVsCode([Viewer]).Launch(withCode);
+        Assert.Equal((OpenWays.Program, Viewer, $"\"{Repo}\" -g \"{Plan}\""), (withCode.Way, started[0].Program, started[0].Arguments));
+
+        Assert.Equal(OpenWays.Default, WithVsCode([Path.Combine(folder, "no-code.exe")]).ChooseOwnFile(Plan, []).Way);
+
+        WriteViewerFor(".md", "\"{path}\"");
+        var configured = WithVsCode([Path.Combine(folder, "no-code.exe")]).ChooseOwnFile(Plan, []);
+        Assert.Equal((OpenWays.Program, $"\"{Plan}\""), (configured.Way, Openers.CommandLine(configured.Opener!, Plan)));
+    }
 }

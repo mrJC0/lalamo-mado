@@ -92,6 +92,9 @@ public static class ReviewServer
             return custom.Exists ? Results.File(custom.PhysicalPath!, "text/css; charset=utf-8") : Results.Text("", "text/css; charset=utf-8");
         });
 
+        // No content without the extension, so the page draws its own hourglass rather than logging a 404.
+        app.MapGet("/claude-icon.svg", () => ClaudeIcon.Find() is { } icon ? Results.File(icon, "image/svg+xml") : Results.NoContent());
+
         app.MapGet("/", (DocumentRegistry registry) => Results.Content(IndexPage(registry), "text/html; charset=utf-8"));
         // The shell lives at /d/{docId}/ so relative links and images in the markdown resolve beside the file.
         app.MapGet("/d/{docId}/{**relative}", (string docId, string? relative, DocumentRegistry registry, HttpContext http) =>
@@ -511,7 +514,14 @@ public static class ReviewServer
             OpenChoice choice;
             try
             {
-                choice = openers.Choose(document.Path, request.Target, problems, request.Reveal);
+                choice = request.Bar switch
+                {
+                    BarParts.Name when !request.Reveal => openers.ChooseOwnFile(document.Path, problems),
+                    BarParts.Root => DocumentPlace.Of(document.Path, serveFolder).Root is { } root
+                        ? openers.ChooseWorkspace(document.Path, root, problems)
+                        : throw new OpenRefusal("Neither a repo nor the session's folder is known for this document."),
+                    _ => openers.Choose(document.Path, request.Target, problems, request.Reveal),
+                };
                 if (choice.Way != OpenWays.Review)
                     openers.Launch(choice);
             }

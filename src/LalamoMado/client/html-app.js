@@ -8,6 +8,7 @@ import { onSystemThemeChange } from "./diagrams.js";
 import { paintCode, showCodeTheme, unpaintCode } from "./code.js";
 import { restorePaneWidths } from "./panes.js";
 import { loadPreferences, onPreferenceChange, preference, reloadPreferences, savePreference } from "./prefs.js";
+import { bindFileName, showFileName } from "./filename.js";
 import { placePopup, keepPopupBox, resetPopupBox, closePlaceMenu } from "./popup.js";
 import { bindSettings, showChangedByAgent } from "./settings.js";
 import { bindMic, canDictate, keptForLocal, localTranscriptOf, onBoxOpened, stopDictation, noteInserted } from "./mic.js";
@@ -162,9 +163,7 @@ function showBuild(view) {
 async function loadDocument({ first, replayed = false }) {
   const view = await api.fetchDocument();
   state.view = view;
-  showFileName();
-  ui.file.title = `${view.path}
-Click: show it in its folder`;
+  showFileName(ui.file, view);
   showSavedAt(new Date(view.savedAt));
   showBuild(view);
   showRepo(view);
@@ -195,21 +194,10 @@ function showRepoColor() {
 }
 onPreferenceChange("look.repoColor", showRepoColor);
 
-function showFileName() {
-  const { path, fileName } = state.view;
-  if (!preference("bar.fullPath", false)) {
-    ui.file.textContent = fileName;
-    return;
-  }
-  // The folders in small type, cut from the left when the bar is short, so the file's own name always shows.
-  const folder = Object.assign(document.createElement("span"), { className: "file-folder", textContent: `\u200E${path.slice(0, path.length - fileName.length)}\u200E` });
-  ui.file.replaceChildren(folder, fileName);
-}
-
-async function showInFolder() {
+async function openFromBar(bar, reveal) {
   try {
-    const opened = await api.openPath(null, undefined);
-    if (opened.problems) toast(`Shown, but a config file was not read: ${opened.problems.join("; ")}`, true);
+    const opened = await api.openPath(null, undefined, reveal, bar);
+    if (opened.problems) toast(`Opened, but a config file was not read: ${opened.problems.join("; ")}`, true);
     else toast(OPENED[opened.way]?.(fileNameOf(opened.path)) ?? `Opened ${fileNameOf(opened.path)}.`);
   } catch (error) {
     toast(error.message, true);
@@ -222,6 +210,7 @@ const OPENED = {
   reveal: (name) => `Showed ${name} in its folder.`,
   program: (name) => `Opened ${name} in its program.`,
   default: (name) => `Opened ${name} in its app.`,
+  workspace: (name) => `Opened the workspace ${name}.`,
 };
 
 // Cross-origin, the frame cannot be told to reload: setting its address again loads the page anew, a stylesheet saved since included.
@@ -1103,7 +1092,7 @@ for (const type of ["keydown", "keyup"]) {
   });
 }
 
-ui.file.addEventListener("click", showInFolder);
+bindFileName(ui.file, openFromBar);
 const openGeneral = () => openPopover({ scope: "general", anchor: null, labels: defaultLabels("general"), text: "" });
 ui.general.addEventListener("click", openGeneral);
 document.addEventListener("keydown", (event) => {
@@ -1177,7 +1166,6 @@ onPreferenceChange("look.codeHighlighter", async () => {
   unpaintCode(document.body);
   await paintCode(document.body);
 });
-onPreferenceChange("bar.fullPath", () => showFileName());
 ui.repliesOnly.checked = preference("annotations.repliesOnly", false);
 ui.repliesOnly.addEventListener("change", () => savePreference("pc", "annotations.repliesOnly", ui.repliesOnly.checked));
 onPreferenceChange("annotations.repliesOnly", (repliesOnly) => {

@@ -1,6 +1,10 @@
 // A section runs from its heading to the next heading of any level.
 // Other categories (changes, the agent's mark sets) nest their items under the section they fall in; a checkbox per category filters the pane.
+// Alt+click on a box shows only what it filters; Alt+click on it again gives the filters back as they were.
 
+import { altOnly } from "./blocks.js";
+
+const SOLO_TIP = "Alt+click: show only this · Alt+click again: back to your filters";
 const list = document.querySelector("#outline");
 const preamble = document.querySelector("#outline-preamble");
 const filters = document.querySelector("#outline-filters");
@@ -14,6 +18,8 @@ const categoryNames = new Map([
 const hiddenCategories = new Set();
 const hiddenTones = new Set();
 const itemsByCategory = new Map();
+const soloHint = Object.assign(document.createElement("div"), { className: "solo-hint" });
+let solo = null;
 let sections = [];
 let textIndex = null;
 
@@ -54,6 +60,7 @@ export function rebuildOutline(doc, index) {
  */
 export function setSectionItems(category, items, name = categoryNames.get(category)) {
   if (items.length === 0) {
+    if (solo?.category === category) restoreFilters();
     itemsByCategory.delete(category);
     if (category !== "changes") categoryNames.delete(category);
     return;
@@ -101,10 +108,11 @@ function placeSectionItems() {
   applyFilters();
 }
 
+const presentCategories = () =>
+  [...categoryNames.keys()].filter((category) => (category === "outline" ? sections.length > 0 : itemsByCategory.get(category)?.length > 0));
+
 function renderFilters() {
-  const present = [...categoryNames.keys()].filter((category) =>
-    category === "outline" ? sections.length > 0 : itemsByCategory.get(category)?.length > 0,
-  );
+  const present = presentCategories();
   filters.hidden = present.length < 2;
   filters.replaceChildren(
     ...present.flatMap((category) => {
@@ -113,15 +121,92 @@ function renderFilters() {
       box.addEventListener("change", () => {
         if (box.checked) hiddenCategories.delete(category);
         else hiddenCategories.add(category);
+        forgetSolo();
         applyFilters();
       });
       const count = category === "outline" ? "" : ` (${itemsByCategory.get(category).length})`;
-      const label = document.createElement("label");
+      const label = soloable(document.createElement("label"), category);
       const signs = colouredSigns(category);
       label.append(box, ...signs, `${signs.length ? " " : ""}${categoryNames.get(category)}${count}`);
       return [label, ...toneFilters(category)];
     }),
+    soloHint,
   );
+  renderSoloHint();
+}
+
+function soloable(label, category, tone) {
+  label.title = SOLO_TIP;
+  label.classList.toggle("soloed", isSoloed(category, tone));
+  label.addEventListener("click", (event) => {
+    if (!altOnly(event)) return;
+    event.preventDefault();
+    soloOrRestore(category, tone);
+  });
+  return label;
+}
+
+const isSoloed = (category, tone) => !!solo && solo.category === category && solo.tone === tone;
+
+// Soloing another box while one is soloed starts from the filters kept aside, so Alt+click always leads back to them.
+function soloOrRestore(category, tone) {
+  const again = isSoloed(category, tone);
+  if (solo) restoreFilters();
+  if (!again) soloOn(category, tone);
+  renderFilters();
+  applyFilters();
+}
+
+// A category shows whole, even tones unticked before; a tone shows alone, its category with it. Other categories keep their tones as they were.
+function soloOn(category, tone) {
+  solo = { category, tone, before: { categories: new Set(hiddenCategories), tones: new Set(hiddenTones) } };
+  for (const present of presentCategories()) {
+    if (present === category) hiddenCategories.delete(present);
+    else hiddenCategories.add(present);
+  }
+  for (const key of [...hiddenTones]) if (key.startsWith(`${category}|`)) hiddenTones.delete(key);
+  if (tone === undefined) return;
+  for (const { tone: other } of itemsByCategory.get(category) ?? []) if (other !== tone) hiddenTones.add(`${category}|${other}`);
+}
+
+function restoreFilters() {
+  replaceContents(hiddenCategories, solo.before.categories);
+  replaceContents(hiddenTones, solo.before.tones);
+  solo = null;
+}
+
+const replaceContents = (set, from) => {
+  set.clear();
+  for (const value of from) set.add(value);
+};
+
+// A box ticked by hand ends the solo: the filters as they now stand are the reviewer's own.
+function forgetSolo() {
+  if (!solo) return;
+  solo = null;
+  for (const label of filters.querySelectorAll("label.soloed")) label.classList.remove("soloed");
+  renderSoloHint();
+}
+
+function renderSoloHint() {
+  if (!solo) {
+    soloHint.replaceChildren("Alt+click a box: only it · again: back");
+    return;
+  }
+  const back = Object.assign(document.createElement("button"), { type: "button", textContent: "↶ Back", title: "Back to your filters" });
+  back.addEventListener("click", () => {
+    restoreFilters();
+    renderFilters();
+    applyFilters();
+  });
+  soloHint.replaceChildren(`Only ${soloName()} · Alt+click it again, or `, back);
+}
+
+function soloName() {
+  const categoryName = categoryNames.get(solo.category);
+  if (solo.tone === undefined) return categoryName;
+  const item = itemsByCategory.get(solo.category)?.find(({ tone }) => tone === solo.tone);
+  return `${item?.toneName ?? solo.tone} in ${categoryName}`;
 }
 
 // A category of coloured items shows a sign per colour it holds, the colours of its ticks in the margin.
@@ -153,9 +238,10 @@ function toneFilters(category) {
     box.addEventListener("change", () => {
       if (box.checked) hiddenTones.delete(key);
       else hiddenTones.add(key);
+      forgetSolo();
       applyFilters();
     });
-    const label = Object.assign(document.createElement("label"), { className: `tone-${tone}` });
+    const label = soloable(Object.assign(document.createElement("label"), { className: `tone-${tone}` }), category, tone);
     if (dot) label.style.color = dot;
     label.append(box, `${sign} ${toneName} (${count})`);
     row.append(label);

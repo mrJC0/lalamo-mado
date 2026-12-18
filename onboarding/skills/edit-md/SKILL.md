@@ -185,6 +185,7 @@ At most 8 open at once; the answer and the page name the rest.
 - With none found the file opens the usual way, and the page says why.
 - `arguments` is one template with `{path}`, `{folder}`, `{line}` and `{column}` (1 when unknown), `{programDir}`, and `{sessionFolder}`, the folder `serve` started in: VS Code given it opens the file in the session's window.
 - `folder` and `reveal`, in the same shape, replace the file manager.
+- `workspace`, in the same shape, opens the top bar's leading folder, the repo or the session's folder, in place of VS Code for a folder it has opened before and the file manager otherwise.
 - A link's `#L20`, and a plain path's `:20`, reach `{line}` on a click too.
 - Asked for a program ("open .cs in Rider, at the line"), find it on this PC, work out how it takes a line (`--line {line}`, `-n{line}`, `:{line}`), write the entry into the reviewer's file, the repo's only when asked, and have the reviewer click a path link to try it.
 

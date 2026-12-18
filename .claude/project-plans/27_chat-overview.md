@@ -37,6 +37,21 @@ Raw, as dictated; misheard words left in (*ships* = chips, *charts* = chats).
 - **A click on a card** closes the overlay, scrolls to its passage, and opens the chat in ⤢.
 - **The agent's part:** none needed; the page has every thread already (a5).
 
+## Room by the count, and a reader at the bottom (drafted 2026-12-18, from the showcase)
+> notes on shit overview overlay especially when there is not many states it should devote much more space to the ones that are present so delay should be more dynamical and currently represented packing should be only present if that's the number of chats that warrant this reduction in space currently the overview for example has only one chat viable so opening it really wastes space it should adjust dynamically to the number of chats present and and hovering over over an item in the chat should somehow devoted this say bottom part of the screen to as much information from that actual video as it's possible that is to say rolling out the reason conversation items for me to read
+
+Dictated; read as *chat overview*, *not many chats*, *the layout should be more dynamic*, *that actual chat*, *the recent conversation items*.
+- **Room by the count:** the grid picks its columns and rows so the cards fill the overlay: one chat takes it whole, two sit side by side, four make a 2×2, six a 3×2.
+  Today's packing, 300 by 240 pixels and scrolling, comes only once that many no longer fit.
+  Each card shows as many turns as its size holds, as now.
+- **A reader at the bottom:** hovering a card shows that chat in the overlay's lower third, its passage and its turns, newest last, scrolled to the end, as much as fits; it follows the pointer from card to card and keeps the last one when the pointer leaves the cards.
+  While searching, its hits are highlighted there too.
+- **A click** still closes the overlay and opens the chat in ⤢.
+
+**Open for review**
+1. **The reader replaces** today's roll-out over the neighbours while searching (recommended: one way to read more), or both?
+2. **The reader's room:** the lower third, kept for it from two chats up (recommended: the cards don't jump as the pointer moves), or only once the cards get too small to show their chat whole? One chat takes the whole overlay either way.
+
 ## Steps & gates
 1. **The overlay and its search.** `client/overview.js`: the double-click on the strip, the button, the hotkey action with no key, the grid, the search with its order and hits, the roll-out on hover; a click on a card closes it, scrolls to the passage and opens the chat in ⤢.
    *Gate:* in a throwaway page with twenty chats, a word said once in one reply finds that chat in under three keystrokes after the double-click, with that card first.
@@ -49,6 +64,7 @@ Raw, as dictated; misheard words left in (*ships* = chips, *charts* = chats).
   Searching matches every word as typed, anywhere in a card, so a part of a word finds it; while searching, a turn shows two lines around its first hit, unclamped on hover.
 - [ ] Step 2: the tour's line — with onboarding (05), which goes last (01, item 17).
 - [ ] Real use (step 3).
+- [ ] Room by the count and the reader at the bottom: drafted 2026-12-18 from the showcase, open for review.
 
 ## Decisions / notes
 - **Asking the agent to find a chat** (a6) is not this plan's: it works today, in the chat or a comment — "take me to the chat where we settled the export" — through `edit-md thread`, `events` and `show --thread`. Anything more wants a plan of its own.

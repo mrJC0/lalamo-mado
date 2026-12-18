@@ -151,7 +151,7 @@ public sealed partial class ReviewDocument(string docId, string path, LastSeenVe
         var (repoIcon, repoColor) = RepoIdentity.Of(Path);
         var frameUrl = Format == DocumentFormats.Html && frameOrigin is not null ? $"{frameOrigin}/html/{DocId}/" : null;
         return new DocumentView(DocId, Path, System.IO.Path.GetFileName(Path), Html, Hash, instance, Submitted, Changes, SavedAt, BuildChannel.Current.Name, BuildChannel.Commit,
-            PathsInText.Find(source, Path, serveFolder), repoIcon, repoColor, Format, frameUrl);
+            PathsInText.Find(source, Path, serveFolder), repoIcon, repoColor, Format, frameUrl, DocumentPlace.Of(Path, serveFolder));
     }
 
     /// <summary>A line or a quote is placed in the source here; a heading, a mark or a thread the page finds itself.</summary>

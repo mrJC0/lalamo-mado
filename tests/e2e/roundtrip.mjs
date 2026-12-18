@@ -1,9 +1,9 @@
 // End-to-end: real edit-md server + headless Chrome (CDP) + the agent-side CLI.
 // usage: node tests/e2e/roundtrip.mjs <edit-md executable> [chrome executable]
 import { spawn, execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, join, resolve, sep } from "node:path";
 import assert from "node:assert/strict";
 
 const exe = resolve(process.argv[2] ?? "src/LalamoMado/bin/Debug/net10.0/edit-md");
@@ -24,6 +24,8 @@ skillFile(claudeHome, "show-md-for-comment", "Open a Markdown file for comment."
 skillFile(claudeHome, "same-name", "Your own one.", "disable-model-invocation: true\n");
 skillFile(join(workDir, ".claude"), "repo-probe", "A skill of this repo.");
 skillFile(join(workDir, ".claude"), "same-name", "The repo's one.");
+// Claude Code's temp folder, moved as CLAUDE_CODE_TMPDIR moves it, outside the session's repo (plan 34).
+const claudeTempBase = mkdtempSync(join(tmpdir(), "edit-md-e2e-claude-tmp-"));
 const claudeLog = join(workDir, "fake-claude.log");
 writeFileSync(claudeLog, "");
 const fakeOpen = join(workDir, process.platform === "win32" ? "fake-open.cmd" : "fake-open");
@@ -31,7 +33,7 @@ writeFileSync(fakeOpen, process.platform === "win32" ? `@node "${resolve("tests/
 const fakeOpenLog = join(workDir, "fake-open.log");
 writeFileSync(fakeOpenLog, "");
 writeFileSync(join(workDir, "openers.json"), JSON.stringify({ folder: { program: fakeOpen, arguments: '"{path}"' }, reveal: { program: fakeOpen, arguments: '/select,"{path}"' } }));
-const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeHome, EDIT_MD_CLAUDE: fakeClaude, FAKE_CLAUDE_LOG: claudeLog, EDIT_MD_USER_BUTTONS: join(workDir, "send_buttons.json"), CLAUDE_CODE_SESSION_ID: "edit-md-e2e-roundtrip", EDIT_MD_HOME: join(workDir, "state"), EDIT_MD_PREFS: join(workDir, "prefs.json"), EDIT_MD_USER_LABELS: join(workDir, "comment_labels.json"), EDIT_MD_USER_OPENERS: join(workDir, "openers.json"), FAKE_OPEN_LOG: fakeOpenLog, EDIT_MD_LOST_GRACE_SECONDS: "3" };
+const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeHome, CLAUDE_CODE_TMPDIR: claudeTempBase, EDIT_MD_CLAUDE: fakeClaude, FAKE_CLAUDE_LOG: claudeLog, EDIT_MD_USER_BUTTONS: join(workDir, "send_buttons.json"), CLAUDE_CODE_SESSION_ID: "edit-md-e2e-roundtrip", EDIT_MD_HOME: join(workDir, "state"), EDIT_MD_PREFS: join(workDir, "prefs.json"), EDIT_MD_USER_LABELS: join(workDir, "comment_labels.json"), EDIT_MD_USER_OPENERS: join(workDir, "openers.json"), FAKE_OPEN_LOG: fakeOpenLog, EDIT_MD_LOST_GRACE_SECONDS: "3" };
 const md = join(workDir, "demo.md");
 copyFileSync(resolve("samples/demo.md"), md);
 
@@ -696,6 +698,55 @@ try {
   cli(["mark", docId, "--set", "seek: encoding"], JSON.stringify([{ label: "seek", quote: "Plzeň" }]));
   await page.waitFor(`[...document.querySelectorAll(".mark-card .excerpt")].some((e) => e.textContent === "Plzeň")`, "a re-sent set replaces itself");
   assert.equal((await markView()).cards, 3, "re-sending one set leaves the other alone");
+
+  const filterBox = (category, tone) => `#outline-filters input[data-category="${category}"]${tone ? `[data-tone="${tone}"]` : ":not([data-tone])"}`;
+  const plainClick = (category, tone) => page.eval(`document.querySelector('${filterBox(category, tone)}').click()`);
+  const altClickFilter = async (category, tone, { onBox = false } = {}) => {
+    const { x, y } = await page.eval(`(() => {
+      const box = document.querySelector('${filterBox(category, tone)}');
+      const r = (${onBox} ? box : box.closest("label")).getBoundingClientRect();
+      return { x: ${onBox} ? r.left + r.width / 2 : r.right - 4, y: r.top + r.height / 2 };
+    })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x, y, modifiers: 1, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });
+  };
+  const ticks = `[...document.querySelectorAll("#outline-filters input")].map((box) => +box.checked).join("")`;
+  const soloView = () => page.eval(`[
+    ${ticks},
+    [...document.querySelectorAll("#left .section-item")].filter((item) => !item.hidden).length,
+    document.querySelector("#outline-filters label.soloed")?.textContent ?? "-",
+    __text("#outline-filters .solo-hint"),
+  ].join("|")`);
+  const unsoloed = "-|Alt+click a box: only it · again: back";
+  assert.equal(await page.eval(`document.querySelector('${filterBox("marks:decisions", "risk")}').closest("label").title`), "Alt+click: show only this · Alt+click again: back to your filters");
+  await plainClick("marks:decisions", "risk");
+  assert.equal(await soloView(), `11101|2|${unsoloed}`);
+  await altClickFilter("marks:seek: encoding");
+  assert.equal(await soloView(), "00101|1|◆ seek: encoding (1)|Only seek: encoding · Alt+click it again, or ↶ Back", "Alt+click on a set shows only it");
+  await altClickFilter("marks:seek: encoding", undefined, { onBox: true });
+  assert.equal(await soloView(), `11101|2|${unsoloed}`, "Alt+click on it again, on the box itself, gives the filters back, the unticked tone too");
+  await altClickFilter("marks:decisions");
+  assert.equal(await soloView(), "01110|2|◆◆ decisions (2)|Only decisions · Alt+click it again, or ↶ Back", "a soloed set shows all its tones");
+  await altClickFilter("marks:decisions", "risk");
+  assert.equal(await soloView(), "01010|1|◆ risk (1)|Only risk in decisions · Alt+click it again, or ↶ Back", "Alt+click on a tone shows only it, its set with it");
+  console.log(`    screenshot ${await page.screenshot("16-solo")}`);
+  await altClickFilter("marks:decisions", "risk");
+  assert.equal(await soloView(), `11101|2|${unsoloed}`, "a solo moved to another box still leads back to the filters from before the first");
+  await altClickFilter("marks:decisions");
+  await plainClick("outline");
+  assert.equal(await soloView(), `11110|2|${unsoloed}`, "a plain click ends the solo and keeps what it changed");
+  await altClickFilter("marks:decisions");
+  await page.eval(`[...document.querySelectorAll("#outline-filters .solo-hint button")].find((button) => button.textContent === "↶ Back").click()`);
+  assert.equal(await soloView(), `11110|2|${unsoloed}`, "↶ Back gives the filters back");
+  await plainClick("marks:seek: encoding");
+  await altClickFilter("marks:seek: encoding");
+  assert.equal(await soloView(), "00111|1|◆ seek: encoding (1)|Only seek: encoding · Alt+click it again, or ↶ Back");
+  cli(["unmark", docId, "seek: encoding"]);
+  await page.waitFor(`${ticks} === "1111"`, "dropping the soloed set gives the filters back");
+  assert.equal(await soloView(), `1111|2|${unsoloed}`);
+  cli(["mark", docId, "--set", "seek: encoding"], JSON.stringify([{ label: "seek", quote: "Plzeň" }]));
+  await page.waitFor(`${ticks} === "11111" && document.querySelectorAll(".mark-card").length === 3`, "the set back, shown");
+  assert.deepEqual(page.errors, [], `page errors: ${page.errors.join("\n")}`);
+  check("left pane filters: Alt+click shows only one box's items, Alt+click again or ↶ Back gives the filters back, a plain click ends it");
   event = waitForEvent(docId);
   await page.eval(`(async () => {
     document.querySelector('.mark-card[data-mark="${decisions.marks[0].id}"] .resolve').click();
@@ -1149,9 +1200,9 @@ try {
   await linksPage.waitFor(`document.querySelector("#banner").textContent.includes("already open")`, "an .md open in a tab is not opened twice");
   event = waitForEvent(linksDoc.docId);
   await sleep(300);
-  await clickOn(linksPage, "#file");
+  await clickOn(linksPage, "#file .file-reveal");
   const revealed = await event;
-  assert.deepEqual([revealed.opened.way, revealed.opened.from, revealed.opened.path], ["reveal", "top bar", join(longLinksDir, "links.md")], "the file name shows the document in its folder");
+  assert.deepEqual([revealed.opened.way, revealed.opened.from, revealed.opened.path], ["reveal", "top bar", join(longLinksDir, "links.md")], "📂 beside the file's name shows the document in its folder");
   for (let tries = 0; tries < 50 && programRuns().length < 1; tries++) await sleep(100);
   assert.equal(programRuns().at(-1), `/select,${join(longLinksDir, "links.md")}`, "through the configured program, the path filled into its arguments");
   event = waitForEvent(linksDoc.docId);
@@ -1179,10 +1230,91 @@ try {
   await linksPage.waitFor(`document.querySelectorAll("#doc a.path-link").length === 2`, "and back on, links again");
   cli(["settings", linksDoc.docId, "--set", "bar.fullPath=true", "--scope", "document"]);
   await linksPage.waitFor(`document.querySelector("#file .file-folder")`, "the full path in the bar");
-  assert.deepEqual(await linksPage.eval(`(() => { const folder = document.querySelector("#file .file-folder"); return [folder.textContent.replaceAll("\\u200E", ""), document.querySelector("#file").lastChild.textContent, getComputedStyle(folder).fontSize]; })()`),
+  assert.deepEqual(await linksPage.eval(`(() => { const folder = document.querySelector("#file .file-folder"); return [folder.textContent.replaceAll("\\u200E", ""), document.querySelector("#file .file-name").textContent, getComputedStyle(folder).fontSize]; })()`),
     [longLinksDir + sep, "links.md", "11px"], "its folders in small type before the file's name");
   cli(["settings", linksDoc.docId, "--unset", "bar.fullPath", "--scope", "document"]);
-  check("open from the page: a local link opens an .md as a review tab, or says it is open; a script shows in its folder, a missing file says so; the file name shows it in its folder; the agent hears each open; a path written plainly opens too, ⚙ turns that off; the full path in small type");
+  check("open from the page: a local link opens an .md as a review tab, or says it is open; a script shows in its folder, a missing file says so; 📂 shows the file in its folder; the agent hears each open; a path written plainly opens too, ⚙ turns that off; the full path in small type");
+
+  // Plan 34: the bar names the file by where it lives, and each part opens what it names.
+  const workFolder = realpathSync.native(workDir);
+  const barText = () => linksPage.eval(`[...document.querySelector("#file").children].map((part) => part.textContent).join("")`);
+  await linksPage.waitFor(`document.querySelector("#file .file-root")`, "the full path gone again");
+  assert.equal(await barText(), `${basename(workFolder)} › links.md📂`, "the repo's folder leads the name");
+  assert.equal(await linksPage.eval(`document.querySelector("#file .file-root").title`), `${workFolder}\nClick: open it in VS Code if VS Code has opened it before, else in the file manager`);
+  assert.equal(await linksPage.eval(`document.querySelector("#file .file-outside")`), null, "a file in the session's folder has no red arrow");
+  cli(["settings", linksDoc.docId, "--set", "bar.parent=true", "--scope", "document"]);
+  await linksPage.waitFor(`document.querySelector("#file .file-parent")`, "its own folder in the bar");
+  assert.equal(await barText(), `${basename(workFolder)} › links › links.md📂`);
+  cli(["settings", linksDoc.docId, "--set", "bar.repo=false", "--scope", "document"]);
+  await linksPage.waitFor(`!document.querySelector("#file .file-root")`, "the leading folder gone");
+  assert.equal(await barText(), "links › links.md📂");
+  cli(["settings", linksDoc.docId, "--unset", "bar.repo", "--scope", "document"]);
+  cli(["settings", linksDoc.docId, "--unset", "bar.parent", "--scope", "document"]);
+  await linksPage.waitFor(`document.querySelector("#file .file-root") && !document.querySelector("#file .file-parent")`, "the defaults back");
+
+  writeFileSync(join(workDir, "openers.json"), JSON.stringify({ folder: { program: fakeOpen, arguments: '"{path}"' }, reveal: { program: fakeOpen, arguments: '/select,"{path}"' },
+    extensions: { ".md": { program: fakeOpen, arguments: '-g "{path}"' } } }));
+  const openFromBar = async (selector, ctrlKey = false) => {
+    const runs = programRuns().length;
+    event = waitForEvent(linksDoc.docId);
+    await sleep(300);
+    await linksPage.eval(`document.querySelector('${selector}').dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: ${ctrlKey} }))`);
+    const { opened } = await event;
+    for (let tries = 0; tries < 50 && programRuns().length === runs; tries++) await sleep(100);
+    return [opened.way, opened.path, programRuns().at(-1)];
+  };
+  const linksFile = join(longLinksDir, "links.md");
+  assert.deepEqual(await openFromBar("#file .file-name"), ["program", linksFile, `-g ${linksFile}`], "the name opens the file in the program its extension names");
+  assert.deepEqual(await openFromBar("#file .file-name", true), ["reveal", linksFile, `/select,${linksFile}`], "Ctrl+click on the name shows it in its folder");
+  assert.deepEqual(await openFromBar("#file .file-root"), ["folder", workFolder, workFolder], "the leading folder VS Code never opened opens in the file manager");
+  writeFileSync(join(workDir, "openers.json"), JSON.stringify({ folder: { program: fakeOpen, arguments: '"{path}"' }, reveal: { program: fakeOpen, arguments: '/select,"{path}"' },
+    workspace: { program: fakeOpen, arguments: '--workspace "{path}"' } }));
+  assert.deepEqual(await openFromBar("#file .file-root"), ["workspace", workFolder, `--workspace ${workFolder}`], "a workspace entry opens it in its own program");
+
+  const elsewhere = realpathSync.native(mkdtempSync(join(tmpdir(), "edit-md-e2e-elsewhere-")));
+  const otherRepo = join(elsewhere, "other-repo");
+  mkdirSync(join(otherRepo, ".git"), { recursive: true });
+  mkdirSync(join(elsewhere, "scratch"));
+  const outsideBar = async (path) => {
+    writeFileSync(path, "# Elsewhere\n");
+    const outsidePage = await browser.newPage(cli(["open", path, "--no-browser"]).url);
+    await outsidePage.waitFor(`document.querySelector("#file .file-outside")`, "the red arrow for a file outside the session");
+    const seen = await outsidePage.eval(`(() => {
+      const root = document.querySelector("#file .file-root"), arrow = document.querySelector("#file .file-outside");
+      return [root.textContent, getComputedStyle(root).color === getComputedStyle(arrow).color, arrow.title];
+    })()`);
+    return [seen, outsidePage];
+  };
+  const [inOtherRepo, otherPage] = await outsideBar(join(otherRepo, "notes.md"));
+  assert.deepEqual(inOtherRepo, ["other-repo", true, `In another repo: other-repo (${otherRepo}), outside this session's folder, ${workFolder}.`],
+    "a file in another repo: that repo leads, in red beside the red arrow, and the hover says so");
+  console.log(`    screenshot ${await otherPage.screenshot("17-bar-outside")}`);
+  await otherPage.close();
+  const [inNoRepo, loosePage] = await outsideBar(join(elsewhere, "scratch", "notes.md"));
+  assert.deepEqual(inNoRepo, [basename(workFolder), true, `In no git repo and outside this session's folder, ${workFolder}: the folder shown is the session's, not the file's.`],
+    "a file in no repo outside the session: the session's folder leads, in red, and the hover says whose it is");
+  await loosePage.close();
+  rmSync(elsewhere, { recursive: true, force: true });
+  const claudeTemp = join(claudeTempBase, process.platform === "win32" ? "claude" : `claude-${process.getuid()}`);
+  const scratchpad = join(claudeTemp, "s--project", "session", "scratchpad");
+  mkdirSync(scratchpad, { recursive: true });
+  writeFileSync(join(scratchpad, "notes.md"), "# Scratch\n");
+  const scratchPage = await browser.newPage(cli(["open", join(scratchpad, "notes.md"), "--no-browser"]).url);
+  await scratchPage.waitFor(`document.querySelector("#file .file-claude")`, "Claude's mark for a file in its temp folder");
+  const iconInstalled = [".vscode", ".vscode-insiders"].map((editor) => join(homedir(), editor, "extensions")).filter(existsSync)
+    .some((extensions) => readdirSync(extensions).some((name) => name.startsWith("anthropic.claude-code-") && existsSync(join(extensions, name, "resources", "claude-logo.svg"))));
+  await scratchPage.waitFor(iconInstalled ? `document.querySelector("#file .file-claude img")?.complete` : `document.querySelector("#file .file-claude svg")`,
+    iconInstalled ? "Claude's icon, from the extension" : "the hourglass, as no extension is installed");
+  const longClaudeTemp = realpathSync.native(claudeTemp);
+  assert.deepEqual(await scratchPage.eval(`(() => {
+    const root = document.querySelector("#file .file-root");
+    return [root.textContent, root.classList.contains("outside"), !!document.querySelector("#file .file-outside"), document.querySelector("#file .file-claude").title];
+  })()`), [basename(longClaudeTemp), false, false, `Claude's temporary folder, ${longClaudeTemp}: the sessions' scratchpads and other throwaway files.`],
+    "a scratchpad file: Claude's temp folder leads, nothing red, and Claude's mark says whose it is");
+  console.log(`    screenshot ${await scratchPage.screenshot("18-bar-claude")}`);
+  await scratchPage.close();
+  rmSync(claudeTempBase, { recursive: true, force: true });
+  check("the bar: the repo's folder, else the session's, leads the name; its own folder and the full path by ⚙; the name opens the file, Ctrl+click and 📂 show it, the leading folder opens as a workspace; outside the session a red arrow and a red folder, the hover saying which case; Claude's own folders Claude's icon instead, or a blue hourglass without the extension");
 
   // 📂 Find & open (plan 15): the chip asks the session, which names the files; each opens as a click on its link would, at its line.
   writeFileSync(join(linksDir, "todo.txt"), "one\n");

@@ -6,6 +6,7 @@ import { rebuildOutline, renderOutlineBadges, markCurrentSection } from "./outli
 import { bindChanges, setChanges, paintChangeMarks } from "./changes.js";
 import { restorePaneWidths } from "./panes.js";
 import { loadPreferences, onPreferenceChange, preference, reloadPreferences, savePreference } from "./prefs.js";
+import { bindFileName, showFileName } from "./filename.js";
 import { placePopup, keepPopupBox, resetPopupBox, keepSelectionInView, closePlaceMenu } from "./popup.js";
 import { bindSettings, showChangedByAgent } from "./settings.js";
 import { altOnly, blockAt, enclosingBlock } from "./blocks.js";
@@ -152,9 +153,7 @@ async function loadDocument({ first }) {
   const view = await api.fetchDocument();
   if (!first && view.hash === state.view.hash) return;
   state.view = view;
-  showFileName();
-  ui.file.title = `${view.path}
-Click: show it in its folder`;
+  showFileName(ui.file, view);
   showSavedAt(new Date(view.savedAt));
   showBuild(view);
   showRepo(view);
@@ -187,21 +186,10 @@ function showRepoColor() {
 }
 onPreferenceChange("look.repoColor", showRepoColor);
 
-function showFileName() {
-  const { path, fileName } = state.view;
-  if (!preference("bar.fullPath", false)) {
-    ui.file.textContent = fileName;
-    return;
-  }
-  // The folders in small type, cut from the left when the bar is short, so the file's own name always shows.
-  const folder = Object.assign(document.createElement("span"), { className: "file-folder", textContent: `\u200E${path.slice(0, path.length - fileName.length)}\u200E` });
-  ui.file.replaceChildren(folder, fileName);
-}
-
-/** @param link null for the document's own path, shown in its folder. @param reveal Ctrl+click or Shift+click: shown in its folder instead of opened. */
-async function openPath(link, reveal = false) {
+/** @param link null for the document's own path. @param reveal Ctrl+click or Shift+click: shown in its folder instead of opened. @param bar the top bar's part clicked. */
+async function openPath(link, reveal = false, bar = null) {
   try {
-    const opened = await api.openPath(link?.getAttribute("href") ?? null, link?.textContent.trim(), reveal);
+    const opened = await api.openPath(link?.getAttribute("href") ?? null, link?.textContent.trim(), reveal, bar);
     if (opened.problems) toast(`Opened, but a config file was not read: ${opened.problems.join("; ")}`, true);
     else if (opened.alreadyOpen) toast(`${fileNameOf(opened.path)} is already open in its own tab.`);
     else if (opened.url) window.open(opened.url, "_blank");
@@ -218,6 +206,7 @@ const OPENED = {
   reveal: (name) => `Showed ${name} in its folder.`,
   program: (name) => `Opened ${name} in its program.`,
   default: (name) => `Opened ${name} in its app.`,
+  workspace: (name) => `Opened the workspace ${name}.`,
 };
 
 function reindex() {
@@ -1354,7 +1343,7 @@ document.addEventListener("keydown", (event) => {
   } else if (!closeThreadView()) dropPick();
 });
 
-ui.file.addEventListener("click", () => openPath(null));
+bindFileName(ui.file, (bar, reveal) => openPath(null, reveal, bar));
 $("#copy-doc").addEventListener("click", () => {
   const target = copyTarget();
   if (target) copySelection(target);
@@ -1427,7 +1416,6 @@ async function copySelection({ anchor, scope, range }) {
     toast(`Not copied: ${error.message}`, true);
   }
 }
-onPreferenceChange("bar.fullPath", () => showFileName());
 onPreferenceChange("links.paths", (on) => {
   if (on) linkPaths(ui.doc, state.view.paths);
   else unlinkPaths(ui.doc);
